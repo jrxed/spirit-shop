@@ -1,0 +1,30 @@
+{
+  "name": "prize-selector",
+  "version": "1.0.0",
+  "description": "A simple web app to select prizes",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "webpack --config webpack.config.js",
+    "start": "tsc src/server.ts --outDir dist && node dist/server.js"
+  },
+  "dependencies": {
+    "koa": "^2.15.3",
+    "koa-static": "^5.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/koa": "^2.15.0",
+    "@types/koa-static": "^4.0.4",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "copy-webpack-plugin": "^13.0.1",
+    "css-loader": "^7.1.2",
+    "html-webpack-plugin": "^5.6.0",
+    "style-loader": "^4.0.0",
+    "ts-loader": "^9.5.1",
+    "typescript": "^5.6.2",
+    "webpack": "^5.94.0",
+    "webpack-cli": "^5.1.4"
+  }
+}
