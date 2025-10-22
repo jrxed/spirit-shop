@@ -21,3 +21,10 @@ https://www.figma.com/design/meAYwhXlAUEXIXy4X8WBqI/site-model?node-id=1-652&m=d
 - общая информация о пользователях (сущность User)
 - общая информация о товарах (сущность Product)
 - отзывы о товарах (сущность Review)
+
+### Запуск
+Чтобы запустить сайт, необходимо из директории `main project/spirit shop` запустить скрипт
+
+```npm run start```
+
+Сайт будет доступен на `localhost:3000`
