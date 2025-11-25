@@ -23,7 +23,9 @@ https://www.figma.com/design/meAYwhXlAUEXIXy4X8WBqI/site-model?node-id=1-652&m=d
 - отзывы о товарах (сущность Review)
 
 ### Запуск
-Чтобы запустить сайт, необходимо из директории `main project/spirit shop` запустить скрипт
+Чтобы запустить сайт, необходимо из директории `main project/spirit shop` запустить скрипты
+
+```npm install```
 
 ```npm run start```
 
