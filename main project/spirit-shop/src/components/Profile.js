@@ -1,37 +1,61 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { sellers, productsData, userData } from '../data';
+import { getUserById, getAllProducts, getOrdersByUserId } from '../api';
 import ProductCard from './ProductCard';
 
 const Profile = () => {
   const { id } = useParams();
   const [activeTab, setActiveTab] = useState('products');
-  
+  const [profile, setProfile] = useState(null);
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
   const profileId = parseInt(id);
-  const isOwnProfile = profileId === userData.id;
-  const profile = isOwnProfile ? userData : sellers.find((s) => s.id === profileId);
+  const currentUserId = 1;
+  const isOwnProfile = profileId === currentUserId;
 
-  if (!profile) {
-    return <div>Seller not found</div>;
-  }
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const user = await getUserById(profileId);
+        setProfile(user);
+        const allProducts = await getAllProducts();
+        const profileProducts = allProducts.filter(p => p.producer_id === profileId);
+        setProducts(profileProducts);
+        if (isOwnProfile) {
+          const userOrders = await getOrdersByUserId(profileId);
+          setOrders(userOrders);
+        }
+      } catch (err) {
+        setError('Failed to load profile');
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, [profileId, isOwnProfile]);
 
-  const profileProducts = productsData.filter((p) => p.sellerId === profile.id);
+  if (loading) return <div>Loading...</div>;
+  if (error) return <div>{error}</div>;
+  if (!profile) return <div>Seller not found</div>;
 
   return (
     <div className="container">
       <div className="seller-header">
-        <div className="seller-avatar">{profile.avatar}</div>
+        <div className="seller-avatar">{profile.username.charAt(0).toUpperCase()}</div>
         <div className="seller-info">
-          <h1>{profile.name} <span className="verified-badge">Verified Seller</span></h1>
+          <h1>{profile.username} <span className="verified-badge">Verified Seller</span></h1>
           <p className="seller-email">✉️ {profile.email}</p>
-          <p className="seller-location">📍 {profile.location}</p>
-          <p className="seller-member">🗓 Member since {profile.memberSince}</p>
+          <p className="seller-location">📍 Location not set</p>
+          <p className="seller-member">🗓 Member since {profile.created_at}</p>
         </div>
         <div className="seller-stats">
-          <p>⭐ {profile.rating} seller rating</p>
-          <p>{profile.productsSold} products sold</p>
+          <p>⭐ {profile.rating} seller rating ({profile.rating_count})</p>
+          <p>{products.length} products sold</p>
           {isOwnProfile && (
-            <p>{profile.productsBought} products bought</p>
+            <p>Products bought not implemented</p>
           )}
         </div>
       </div>
@@ -40,7 +64,7 @@ const Profile = () => {
           className={`tab-button ${activeTab === 'products' ? 'active' : ''}`} 
           onClick={() => setActiveTab('products')}
         >
-          Products ({profileProducts.length})
+          Products ({products.length})
         </button>
         <button 
           className={`tab-button ${activeTab === 'reviews' ? 'active' : ''}`} 
@@ -59,7 +83,7 @@ const Profile = () => {
       </div>
       {activeTab === 'products' && (
         <div className="seller-products">
-          {profileProducts.map((product) => (
+          {products.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
@@ -71,11 +95,11 @@ const Profile = () => {
       )}
       {isOwnProfile && activeTab === 'orders' && (
         <div className="user-orders">
-          {profile.orders.map((order) => (
+          {orders.map((order) => (
             <div key={order.id} className="order-item">
               <div className="order-id">{order.id}</div>
-              <div className="order-date">{order.date} · {order.items} items</div>
-              <div className="order-price">${order.price}</div>
+              <div className="order-date">{order.created_at} · Items not loaded</div>
+              <div className="order-price">${order.total_amount}</div>
               <span className={`order-status ${order.status.toLowerCase()}`}>{order.status}</span>
             </div>
           ))}

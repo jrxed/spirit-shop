@@ -1,8 +1,8 @@
 package repository
 
 import (
-	"alcohol-shop-backend/internal/models"
 	"context"
+	"spirit-shop-backend/internal/models"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -168,8 +168,13 @@ func (r *Repository) AddToCart(ctx context.Context, item *models.CartItem) error
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO cart_items (user_id, product_id, quantity)
 		VALUES ($1, $2, $3)
-		ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity
+		ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = EXCLUDED.quantity, updated_at = CURRENT_TIMESTAMP
 	`, item.UserID, item.ProductID, item.Quantity)
+	return err
+}
+
+func (r *Repository) RemoveFromCart(ctx context.Context, userID, productID int64) error {
+	_, err := r.pool.Exec(ctx, `DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2`, userID, productID)
 	return err
 }
 

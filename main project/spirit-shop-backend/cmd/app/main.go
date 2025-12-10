@@ -6,17 +6,21 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
-	"alcohol-shop-backend/internal/handler"
-	"alcohol-shop-backend/internal/repository"
-	"alcohol-shop-backend/internal/service"
+	"spirit-shop-backend/internal/handler"
+	"spirit-shop-backend/internal/repository"
+	"spirit-shop-backend/internal/service"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+const PublicDir = "../spirit-shop/public"
 
 func main() {
 	dsn := "postgres://admin:password@localhost:7000/spirit_shop?sslmode=disable"
@@ -34,6 +38,17 @@ func main() {
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 
+	r.Use(cors.Handler(cors.Options{
+		AllowedOrigins:   []string{"http://localhost:3000", "http://localhost:*"},
+		AllowedMethods:   []string{"GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
+		ExposedHeaders:   []string{"Link"},
+		AllowCredentials: true,
+		MaxAge:           300,
+	}))
+
+	r.Mount("/img", http.StripPrefix("/img", http.FileServer(http.Dir(filepath.Join(PublicDir, "img")))))
+
 	r.Post("/users", h.CreateUser)
 	r.Get("/users/{id}", h.GetUserByID)
 	r.Post("/products", h.CreateProduct)
@@ -45,7 +60,9 @@ func main() {
 	r.Post("/orders", h.CreateOrder)
 	r.Get("/users/{id}/cart", h.GetCartByUserID)
 	r.Post("/cart", h.AddToCart)
+	r.Delete("/cart", h.RemoveFromCart)
 	r.Patch("/orders/{id}/status", h.UpdateOrderStatus)
+	r.Post("/upload", h.UploadImage)
 
 	srv := &http.Server{
 		Addr:    ":8080",

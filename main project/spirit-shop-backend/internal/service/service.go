@@ -1,13 +1,22 @@
 package service
 
 import (
-	"alcohol-shop-backend/internal/models"
-	"alcohol-shop-backend/internal/repository"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"os"
+	"path/filepath"
+	"spirit-shop-backend/internal/models"
+	"spirit-shop-backend/internal/repository"
+	"strconv"
+	"time"
 )
+
+const ImgDir = "../spirit-shop/public/img"
 
 type Service struct {
 	repo *repository.Repository
@@ -33,18 +42,35 @@ func (s *Service) GetUserByID(ctx context.Context, id int64) (*models.User, erro
 }
 
 func (s *Service) CreateProduct(ctx context.Context, req *models.CreateProductRequest) (int64, error) {
+	price, err := strconv.ParseFloat(req.Price, 64)
+	if err != nil {
+		return 0, errors.New("invalid price format")
+	}
+	volumeML, err := strconv.ParseInt(req.VolumeML, 10, 32)
+	if err != nil {
+		return 0, errors.New("invalid volume_ml format")
+	}
+	strength, err := strconv.ParseFloat(req.Strength, 64)
+	if err != nil {
+		return 0, errors.New("invalid strength format")
+	}
+	stockQuantity, err := strconv.ParseInt(req.StockQuantity, 10, 32)
+	if err != nil {
+		return 0, errors.New("invalid stock_quantity format")
+	}
+
 	product := &models.Product{
 		Title:         req.Title,
 		Description:   req.Description,
-		Price:         req.Price,
-		VolumeML:      req.VolumeML,
-		Strength:      req.Strength,
+		Price:         price,
+		VolumeML:      int(volumeML),
+		Strength:      strength,
 		Category:      req.Category,
 		Country:       req.Country,
 		Region:        req.Region,
 		ProducerID:    req.ProducerID,
 		ImageURL:      req.ImageURL,
-		StockQuantity: req.StockQuantity,
+		StockQuantity: int(stockQuantity),
 	}
 	return s.repo.CreateProduct(ctx, product)
 }
@@ -119,6 +145,9 @@ func (s *Service) UpdateOrderStatus(ctx context.Context, id int64, status string
 }
 
 func (s *Service) AddToCart(ctx context.Context, req *models.AddToCartRequest) error {
+	if req.Quantity <= 0 {
+		return s.repo.RemoveFromCart(ctx, req.UserID, req.ProductID)
+	}
 	product, err := s.GetProductByID(ctx, req.ProductID)
 	if err != nil {
 		return err
@@ -134,6 +163,38 @@ func (s *Service) AddToCart(ctx context.Context, req *models.AddToCartRequest) e
 	return s.repo.AddToCart(ctx, item)
 }
 
+func (s *Service) RemoveFromCart(ctx context.Context, userID, productID int64) error {
+	return s.repo.RemoveFromCart(ctx, userID, productID)
+}
+
 func (s *Service) GetCartByUserID(ctx context.Context, userID int64) ([]*models.CartItem, error) {
 	return s.repo.GetCartByUserID(ctx, userID)
+}
+
+func (s *Service) UploadImage(ctx context.Context, fh *multipart.FileHeader) (string, error) {
+	if err := os.MkdirAll(ImgDir, 0755); err != nil {
+		return "", err
+	}
+
+	src, err := fh.Open()
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+
+	ext := filepath.Ext(fh.Filename)
+	uniqueName := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
+	dstPath := filepath.Join(ImgDir, uniqueName)
+
+	dst, err := os.Create(dstPath)
+	if err != nil {
+		return "", err
+	}
+	defer dst.Close()
+
+	if _, err := io.Copy(dst, src); err != nil {
+		return "", err
+	}
+
+	return "/img/" + uniqueName, nil
 }

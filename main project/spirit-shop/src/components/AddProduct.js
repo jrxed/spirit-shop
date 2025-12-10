@@ -1,58 +1,73 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { productsData, userData } from '../data';
+import { createProduct, getAllProducts, uploadImage } from '../data';
 
 const AddProduct = () => {
   const navigate = useNavigate();
-  const categories = [...new Set(productsData.map(p => p.category))];
-  
+  const [categories, setCategories] = useState([]);
+  const [file, setFile] = useState(null);
+  const [previewURL, setPreviewURL] = useState('');
   const [formData, setFormData] = useState({
-    name: '',
+    title: '',
     description: '',
     price: '',
-    category: categories[0] || 'Whiskey',
-    alcohol: '',
-    volume: '',
-    stockStatus: 'In Stock',
-    image: '',
+    category: '',
+    strength: '',
+    volume_ml: '',
+    stock_quantity: 10,
+    image_url: '',
+    producer_id: 1,
   });
 
-  const [previewURL, setPreviewURL] = useState('');
+  const initialFormData = {
+    title: '',
+    description: '',
+    price: '',
+    category: '',
+    strength: '',
+    volume_ml: '',
+    stock_quantity: 10,
+    image_url: '',
+    producer_id: 1,
+  };
+
+  useEffect(() => {
+    async function fetchCategories() {
+      const products = await getAllProducts();
+      const uniqueCats = [...new Set(products.map(p => p.category))];
+      setCategories(uniqueCats);
+      setFormData(prev => ({ ...prev, category: uniqueCats[0] || 'Whiskey' }));
+    }
+    fetchCategories();
+  }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setPreviewURL(URL.createObjectURL(file));
-      setFormData({ ...formData, image: `/img/${file.name}` });
+    const selectedFile = e.target.files[0];
+    if (selectedFile) {
+      setFile(selectedFile);
+      setPreviewURL(URL.createObjectURL(selectedFile));
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const newId = Math.max(...productsData.map(p => p.id)) + 1;
-    const outOfStock = formData.stockStatus === 'Out of Stock';
-    const newProduct = {
-      id: newId,
-      category: formData.category,
-      image: formData.image || '/img/default.jpg',
-      name: formData.name,
-      description: formData.description,
-      rating: '⭐ 0 (0)',
-      abv: `${formData.alcohol}% ABV · ${formData.volume}`,
-      seller: `🍷 ${userData.name}`,
-      sellerId: userData.id,
-      price: parseFloat(formData.price) || 0,
-      ratingValue: 0,
-      outOfStock,
-      stock: outOfStock ? 0 : 10, // Default stock if in stock
-      reviews: [],
-    };
-    productsData.push(newProduct);
-    navigate('/');
+    try {
+      let imageUrl = formData.image_url;
+      if (file) {
+        imageUrl = await uploadImage(file);
+      }
+      const updatedFormData = { ...formData, image_url: imageUrl };
+      await createProduct(updatedFormData);
+      setFormData(initialFormData);
+      setFile(null);
+      setPreviewURL('');
+    } catch (err) {
+      console.error('Failed to add product:', err);
+    }
   };
 
   return (
@@ -79,8 +94,8 @@ const AddProduct = () => {
             <label>Product Name *</label>
             <input 
               type="text" 
-              name="name" 
-              value={formData.name} 
+              name="title" 
+              value={formData.title} 
               onChange={handleChange} 
               placeholder="e.g. Chateau Margaux 2015"
             />
@@ -126,8 +141,8 @@ const AddProduct = () => {
               <label>Alcohol Content (%)*</label>
               <input 
                 type="text" 
-                name="alcohol" 
-                value={formData.alcohol} 
+                name="strength" 
+                value={formData.strength} 
                 onChange={handleChange} 
                 placeholder="e.g. 13.5"
               />
@@ -136,24 +151,22 @@ const AddProduct = () => {
               <label>Volume *</label>
               <input 
                 type="text" 
-                name="volume" 
-                value={formData.volume} 
+                name="volume_ml" 
+                value={formData.volume_ml} 
                 onChange={handleChange} 
-                placeholder="e.g. 750ml, 1L, 500ml"
+                placeholder="e.g. 750"
               />
             </div>
           </div>
           <div className="form-group">
-            <label>Stock Status</label>
-            <select 
-              name="stockStatus" 
-              value={formData.stockStatus} 
-              onChange={handleChange}
-              className="sort-select"
-            >
-              <option>In Stock</option>
-              <option>Out of Stock</option>
-            </select>
+            <label>Stock Quantity</label>
+            <input 
+              type="number" 
+              name="stock_quantity" 
+              value={formData.stock_quantity} 
+              onChange={handleChange} 
+              placeholder="10"
+            />
           </div>
           <div className="form-buttons">
             <button type="button" onClick={() => navigate('/')} className="cancel-button">Cancel</button>

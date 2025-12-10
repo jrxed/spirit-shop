@@ -1,23 +1,29 @@
-import React, { useContext } from 'react';
+import React, { useEffect, useContext } from 'react';
 import { useLocation } from 'react-router-dom';
 import NavButton from './NavButton';
 import SearchBar from './SearchBar';
 import IconButton from './IconButton';
 import { CartContext } from './CartContext';
-import { userData } from '../data';
 
 const Header = ({ searchQuery, setSearchQuery }) => {
   const { cart } = useContext(CartContext);
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const { refetchCart } = useContext(CartContext);
   const location = useLocation();
+
+  useEffect(() => {
+    refetchCart();
+  }, [location.pathname, refetchCart]);
 
   const isHome = location.pathname === '/';
   const isCart = location.pathname === '/cart';
   const isAddProduct = location.pathname === '/add-product';
   
+  const userId = 1;
+  
   const profileMatch = location.pathname.match(/^\/profile\/(\d+)$/);
   const profileId = profileMatch ? parseInt(profileMatch[1]) : null;
-  const isProfile = profileId === userData.id;
+  const isProfile = profileId === userId;
 
   return (
     <header>
@@ -76,7 +82,7 @@ const Header = ({ searchQuery, setSearchQuery }) => {
               {totalItems > 0 && <span className="cart-badge">{totalItems}</span>}
             </div>
             <IconButton
-              to={`/profile/${userData.id}`}
+              to={`/profile/${userId}`}
               className={isProfile ? 'active' : ''}
               icon={
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
