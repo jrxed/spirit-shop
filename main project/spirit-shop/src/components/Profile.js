@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { getUserById, getAllProducts, getOrdersByUserId } from '../api';
 import ProductCard from './ProductCard';
+import { useAuth } from './AuthContext';
 
 const Profile = () => {
   const { id } = useParams();
@@ -13,14 +14,14 @@ const Profile = () => {
   const [error, setError] = useState(null);
 
   const profileId = parseInt(id);
-  const currentUserId = 1;
-  const isOwnProfile = profileId === currentUserId;
+  const { user } = useAuth();
+  const isOwnProfile = user && profileId === user.id;
 
   useEffect(() => {
     async function fetchData() {
       try {
-        const user = await getUserById(profileId);
-        setProfile(user);
+        const userData = await getUserById(profileId);
+        setProfile(userData);
         const allProducts = await getAllProducts();
         const profileProducts = allProducts.filter(p => p.producer_id === profileId);
         setProducts(profileProducts);

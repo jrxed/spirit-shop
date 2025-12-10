@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import CartProvider from './components/CartContext';
+import AuthProvider, { useAuth } from './components/AuthContext';
 import Header from './components/Header';
 import Intro from './components/Intro';
 import CategoriesNav from './components/CategoriesNav';
@@ -10,7 +11,7 @@ import Cart from './components/Cart';
 import Profile from './components/Profile';
 import AddProduct from './components/AddProduct';
 import Auth from './components/Auth';
-import { getAllProducts } from './data';
+import { getAllProducts } from './api';
 
 function App() {
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -79,35 +80,37 @@ function App() {
   if (error) return <div>{error}</div>;
 
   return (
-    <CartProvider>
-      <div className="App">
-        <Header searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
-        <Routes>
-          <Route path="/" element={
-            <>
-              <Intro />
-              <CategoriesNav 
-                selectedCategory={selectedCategory}
-                onCategoryChange={setSelectedCategory}
-                selectedStock={selectedStock}
-                onStockChange={setSelectedStock}
-                sortBy={sortBy}
-                onSortChange={setSortBy}
-              />
-              <Products 
-                products={filteredAndSortedProducts}
-                selectedCategory={selectedCategory}
-              />
-            </>
-          } />
-          <Route path="/product/:id" element={<ProductDetail />} />
-          <Route path="/cart" element={<Cart />} />
-          <Route path="/profile/:id" element={<Profile />} />
-          <Route path="/add-product" element={<AddProduct />} />
-          <Route path="/auth" element={<Auth />} />
-        </Routes>
-      </div>
-    </CartProvider>
+    <AuthProvider>
+      <CartProvider>
+        <div className="App">
+          <Header searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
+          <Routes>
+            <Route path="/" element={
+              <>
+                <Intro />
+                <CategoriesNav 
+                  selectedCategory={selectedCategory}
+                  onCategoryChange={setSelectedCategory}
+                  selectedStock={selectedStock}
+                  onStockChange={setSelectedStock}
+                  sortBy={sortBy}
+                  onSortChange={setSortBy}
+                />
+                <Products 
+                  products={filteredAndSortedProducts}
+                  selectedCategory={selectedCategory}
+                />
+              </>
+            } />
+            <Route path="/product/:id" element={<ProductDetail />} />
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/profile/:id" element={<Profile />} />
+            <Route path="/add-product" element={<AddProduct />} />
+            <Route path="/auth" element={<Auth />} />
+          </Routes>
+        </div>
+      </CartProvider>
+    </AuthProvider>
   );
 }
 

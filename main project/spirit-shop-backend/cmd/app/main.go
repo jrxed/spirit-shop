@@ -17,10 +17,18 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/go-chi/jwtauth/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const PublicDir = "../spirit-shop/public"
+const TokenSecret = "your-very-secret-key-change-in-production-1234567890"
+
+var TokenAuth *jwtauth.JWTAuth
+
+func init() {
+	TokenAuth = jwtauth.New("HS256", []byte(TokenSecret), nil)
+}
 
 func main() {
 	dsn := "postgres://admin:password@localhost:7000/spirit_shop?sslmode=disable"
@@ -50,19 +58,27 @@ func main() {
 	r.Mount("/img", http.StripPrefix("/img", http.FileServer(http.Dir(filepath.Join(PublicDir, "img")))))
 
 	r.Post("/users", h.CreateUser)
-	r.Get("/users/{id}", h.GetUserByID)
-	r.Post("/products", h.CreateProduct)
+	r.Post("/login", h.Login)
 	r.Get("/products", h.GetAllProducts)
 	r.Get("/products/{id}", h.GetProductByID)
-	r.Post("/reviews", h.CreateReview)
 	r.Get("/products/{id}/reviews", h.GetReviewsByProductID)
-	r.Get("/users/{id}/orders", h.GetOrdersByUserID)
-	r.Post("/orders", h.CreateOrder)
-	r.Get("/users/{id}/cart", h.GetCartByUserID)
-	r.Post("/cart", h.AddToCart)
-	r.Delete("/cart", h.RemoveFromCart)
-	r.Patch("/orders/{id}/status", h.UpdateOrderStatus)
-	r.Post("/upload", h.UploadImage)
+
+	r.Group(func(r chi.Router) {
+		r.Use(jwtauth.Verifier(TokenAuth))
+		r.Use(jwtauth.Authenticator(TokenAuth))
+
+		r.Get("/users/me", h.GetCurrentUser)
+		r.Get("/users/{id}", h.GetUserByID)
+		r.Post("/products", h.CreateProduct)
+		r.Post("/reviews", h.CreateReview)
+		r.Get("/users/{id}/orders", h.GetOrdersByUserID)
+		r.Post("/orders", h.CreateOrder)
+		r.Get("/users/{id}/cart", h.GetCartByUserID)
+		r.Post("/cart", h.AddToCart)
+		r.Delete("/cart", h.RemoveFromCart)
+		r.Patch("/orders/{id}/status", h.UpdateOrderStatus)
+		r.Post("/upload", h.UploadImage)
+	})
 
 	srv := &http.Server{
 		Addr:    ":8080",

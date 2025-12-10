@@ -2,10 +2,24 @@ import axios from 'axios';
 
 const API_BASE = 'http://localhost:8080';
 
+const api = axios.create({
+  baseURL: API_BASE,
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+}, (error) => {
+  return Promise.reject(error);
+});
+
 // Функция для создания пользователя (POST /users)
 export async function createUser(userData) {
   try {
-    const response = await axios.post(`${API_BASE}/users`, userData);
+    const response = await api.post('/users', userData);
     return response.data.id;
   } catch (error) {
     console.error('Error creating user:', error);
@@ -13,10 +27,32 @@ export async function createUser(userData) {
   }
 }
 
+// Функция для логина (POST /login)
+export async function login(loginData) {
+  try {
+    const response = await api.post('/login', loginData);
+    return response.data.token;
+  } catch (error) {
+    console.error('Error logging in:', error);
+    throw error;
+  }
+}
+
+// Функция для получения текущего пользователя (GET /users/me)
+export async function getCurrentUser() {
+  try {
+    const response = await api.get('/users/me');
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching current user:', error);
+    throw error;
+  }
+}
+
 // Функция для получения пользователя по ID (GET /users/{id})
 export async function getUserById(id) {
   try {
-    const response = await axios.get(`${API_BASE}/users/${id}`);
+    const response = await api.get(`/users/${id}`);
     return response.data;
   } catch (error) {
     console.error('Error fetching user:', error);
@@ -27,7 +63,7 @@ export async function getUserById(id) {
 // Функция для создания продукта (POST /products)
 export async function createProduct(productData) {
   try {
-    const response = await axios.post(`${API_BASE}/products`, productData);
+    const response = await api.post('/products', productData);
     return response.data.id;
   } catch (error) {
     console.error('Error creating product:', error);
@@ -38,7 +74,7 @@ export async function createProduct(productData) {
 // Функция для получения продукта по ID (GET /products/{id})
 export async function getProductById(id) {
   try {
-    const response = await axios.get(`${API_BASE}/products/${id}`);
+    const response = await api.get(`/products/${id}`);
     return response.data;
   } catch (error) {
     console.error('Error fetching product:', error);
@@ -49,7 +85,7 @@ export async function getProductById(id) {
 // Функция для получения списка всех продуктов (GET /products) — новый эндпоинт
 export async function getAllProducts() {
   try {
-    const response = await axios.get(`${API_BASE}/products`);
+    const response = await api.get('/products');
     return response.data;
   } catch (error) {
     console.error('Error fetching all products:', error);
@@ -60,7 +96,7 @@ export async function getAllProducts() {
 // Функция для создания отзыва (POST /reviews)
 export async function createReview(reviewData) {
   try {
-    const response = await axios.post(`${API_BASE}/reviews`, reviewData);
+    const response = await api.post('/reviews', reviewData);
     return response.data.id;
   } catch (error) {
     console.error('Error creating review:', error);
@@ -71,7 +107,7 @@ export async function createReview(reviewData) {
 // Функция для получения отзывов по продукту (GET /products/{id}/reviews)
 export async function getReviewsByProductId(productId) {
   try {
-    const response = await axios.get(`${API_BASE}/products/${productId}/reviews`);
+    const response = await api.get(`/products/${productId}/reviews`);
     return response.data;
   } catch (error) {
     console.error('Error fetching reviews:', error);
@@ -82,7 +118,7 @@ export async function getReviewsByProductId(productId) {
 // Функция для получения списка заказов пользователя (GET /users/{id}/orders)
 export async function getOrdersByUserId(userId) {
   try {
-    const response = await axios.get(`${API_BASE}/users/${userId}/orders`);
+    const response = await api.get(`/users/${userId}/orders`);
     return response.data;
   } catch (error) {
     console.error('Error fetching orders:', error);
@@ -93,7 +129,7 @@ export async function getOrdersByUserId(userId) {
 // Функция для создания заказа (POST /orders)
 export async function createOrder(orderData) {
   try {
-    const response = await axios.post(`${API_BASE}/orders`, orderData);
+    const response = await api.post('/orders', orderData);
     return response.data.id;
   } catch (error) {
     console.error('Error creating order:', error);
@@ -104,7 +140,7 @@ export async function createOrder(orderData) {
 // Функция для получения корзины пользователя (GET /users/{id}/cart)
 export async function getCartByUserId(userId) {
   try {
-    const response = await axios.get(`${API_BASE}/users/${userId}/cart`);
+    const response = await api.get(`/users/${userId}/cart`);
     return response.data;
   } catch (error) {
     console.error('Error fetching cart:', error);
@@ -115,7 +151,7 @@ export async function getCartByUserId(userId) {
 // Функция для добавления в корзину (POST /cart)
 export async function addToCart(cartItem) {
   try {
-    await axios.post(`${API_BASE}/cart`, cartItem);
+    await api.post('/cart', cartItem);
   } catch (error) {
     console.error('Error adding to cart:', error);
     throw error;
@@ -125,7 +161,7 @@ export async function addToCart(cartItem) {
 // Функция для удаления из корзины (DELETE /cart)
 export async function removeFromCart(userId, productId) {
   try {
-    await axios.delete(`${API_BASE}/cart?user_id=${userId}&product_id=${productId}`);
+    await api.delete(`/cart?user_id=${userId}&product_id=${productId}`);
   } catch (error) {
     console.error('Error removing from cart:', error);
     throw error;
@@ -135,7 +171,7 @@ export async function removeFromCart(userId, productId) {
 // Функция для обновления статуса заказа (PATCH /orders/{id}/status)
 export async function updateOrderStatus(orderId, statusData) {
   try {
-    await axios.patch(`${API_BASE}/orders/${orderId}/status`, statusData);
+    await api.patch(`/orders/${orderId}/status`, statusData);
   } catch (error) {
     console.error('Error updating order status:', error);
     throw error;
@@ -147,7 +183,7 @@ export async function uploadImage(file) {
   try {
     const formData = new FormData();
     formData.append('image', file);
-    const response = await axios.post(`${API_BASE}/upload`, formData, {
+    const response = await api.post('/upload', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },

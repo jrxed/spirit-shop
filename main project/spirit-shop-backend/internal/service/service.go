@@ -2,8 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -14,9 +12,13 @@ import (
 	"spirit-shop-backend/internal/repository"
 	"strconv"
 	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"golang.org/x/crypto/bcrypt"
 )
 
 const ImgDir = "../spirit-shop/public/img"
+const JWT_SECRET = "your-very-secret-key-change-in-production-1234567890"
 
 type Service struct {
 	repo *repository.Repository
@@ -27,14 +29,32 @@ func NewService(repo *repository.Repository) *Service {
 }
 
 func (s *Service) CreateUser(ctx context.Context, req *models.CreateUserRequest) (int64, error) {
-	hash := sha256.Sum256([]byte(req.Password))
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return 0, err
+	}
 	user := &models.User{
 		Email:        req.Email,
-		PasswordHash: hex.EncodeToString(hash[:]),
+		PasswordHash: string(hashedPassword),
 		Username:     req.Username,
 		AvatarURL:    req.AvatarURL,
 	}
 	return s.repo.CreateUser(ctx, user)
+}
+
+func (s *Service) Login(ctx context.Context, req *models.LoginRequest) (string, error) {
+	user, err := s.repo.GetUserByEmail(ctx, req.Email)
+	if err != nil {
+		return "", errors.New("user not found")
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
+		return "", errors.New("invalid password")
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"user_id": user.ID,
+		"exp":     time.Now().Add(time.Hour * 24).Unix(),
+	})
+	return token.SignedString([]byte(JWT_SECRET))
 }
 
 func (s *Service) GetUserByID(ctx context.Context, id int64) (*models.User, error) {

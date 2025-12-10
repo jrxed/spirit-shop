@@ -1,13 +1,14 @@
 import React, { useContext, useState, useEffect } from 'react';
 import { getProductById, createOrder } from '../api';
 import { CartContext } from './CartContext';
+import { useAuth } from './AuthContext';
 
 const Cart = () => {
   const { cart, updateQuantity, removeFromCart, refetchCart } = useContext(CartContext);
+  const { user } = useAuth();
   const [products, setProducts] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const userId = 1;
 
   useEffect(() => {
     async function loadCart() {
@@ -40,7 +41,8 @@ const Cart = () => {
   const total = subtotal + tax + shipping;
 
   const handleCheckout = async () => {
-    await createOrder({ user_id: userId });
+    if (!user) return;
+    await createOrder({ user_id: user.id });
     await refetchCart();
   };
 

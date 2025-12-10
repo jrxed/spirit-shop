@@ -36,6 +36,18 @@ func (r *Repository) GetUserByID(ctx context.Context, id int64) (*models.User, e
 	return user, nil
 }
 
+func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
+	user := &models.User{}
+	err := r.pool.QueryRow(ctx, `
+		SELECT id, email, password_hash, username, avatar_url, rating, rating_count, created_at, updated_at
+		FROM users WHERE email = $1
+	`, email).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.Username, &user.AvatarURL, &user.Rating, &user.RatingCount, &user.CreatedAt, &user.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return user, nil
+}
+
 func (r *Repository) CreateProduct(ctx context.Context, product *models.Product) (int64, error) {
 	var id int64
 	err := r.pool.QueryRow(ctx, `
@@ -79,28 +91,12 @@ func (r *Repository) GetProductByID(ctx context.Context, id int64) (*models.Prod
 	return product, nil
 }
 
-func (r *Repository) UpdateProductStock(ctx context.Context, id int64, delta int) error {
-	_, err := r.pool.Exec(ctx, `
-		UPDATE products SET stock_quantity = stock_quantity + $1 WHERE id = $2 AND stock_quantity + $1 >= 0
-	`, delta, id)
-	return err
-}
-
 func (r *Repository) CreateReview(ctx context.Context, review *models.Review) (int64, error) {
 	var id int64
 	err := r.pool.QueryRow(ctx, `
 		INSERT INTO reviews (product_id, author_id, rating, text)
 		VALUES ($1, $2, $3, $4) RETURNING id
 	`, review.ProductID, review.AuthorID, review.Rating, review.Text).Scan(&id)
-	if err != nil {
-		return 0, err
-	}
-	_, err = r.pool.Exec(ctx, `
-		UPDATE products SET 
-			average_rating = (SELECT AVG(rating) FROM reviews WHERE product_id = $1),
-			reviews_count = (SELECT COUNT(*) FROM reviews WHERE product_id = $1)
-		WHERE id = $1
-	`, review.ProductID)
 	return id, err
 }
 
@@ -133,6 +129,13 @@ func (r *Repository) CreateOrder(ctx context.Context, order *models.Order) (int6
 		VALUES ($1, $2, $3) RETURNING id
 	`, order.UserID, order.Status, order.TotalAmount).Scan(&id)
 	return id, err
+}
+
+func (r *Repository) UpdateProductStock(ctx context.Context, productID int64, delta int) error {
+	_, err := r.pool.Exec(ctx, `
+		UPDATE products SET stock_quantity = stock_quantity + $1 WHERE id = $2
+	`, delta, productID)
+	return err
 }
 
 func (r *Repository) GetOrdersByUserID(ctx context.Context, userID int64) ([]*models.Order, error) {

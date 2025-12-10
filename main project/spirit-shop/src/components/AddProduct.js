@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { createProduct, getAllProducts, uploadImage } from '../data';
+import { createProduct, getAllProducts, uploadImage } from '../api';
 
 const AddProduct = () => {
   const navigate = useNavigate();

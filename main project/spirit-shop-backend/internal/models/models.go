@@ -68,6 +68,11 @@ type CreateUserRequest struct {
 	AvatarURL *string `json:"avatar_url,omitempty"`
 }
 
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
 type CreateProductRequest struct {
 	Title         string  `json:"title"`
 	Description   string  `json:"description"`
