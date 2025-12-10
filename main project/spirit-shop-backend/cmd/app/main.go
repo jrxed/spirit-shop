@@ -1,0 +1,71 @@
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"alcohol-shop-backend/internal/handler"
+	"alcohol-shop-backend/internal/repository"
+	"alcohol-shop-backend/internal/service"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func main() {
+	dsn := "postgres://admin:password@localhost:7000/spirit_shop?sslmode=disable"
+	pool, err := pgxpool.New(context.Background(), dsn)
+	if err != nil {
+		log.Fatalf("Unable to connect to database: %v", err)
+	}
+	defer pool.Close()
+
+	repo := repository.NewRepository(pool)
+	svc := service.NewService(repo)
+	h := handler.NewHandler(svc)
+
+	r := chi.NewRouter()
+	r.Use(middleware.Logger)
+	r.Use(middleware.Recoverer)
+
+	r.Post("/users", h.CreateUser)
+	r.Get("/users/{id}", h.GetUserByID)
+	r.Post("/products", h.CreateProduct)
+	r.Get("/products/{id}", h.GetProductByID)
+	r.Post("/reviews", h.CreateReview)
+	r.Get("/products/{id}/reviews", h.GetReviewsByProductID)
+	r.Get("/users/{id}/orders", h.GetOrdersByUserID)
+	r.Post("/orders", h.CreateOrder)
+	r.Get("/users/{id}/cart", h.GetCartByUserID)
+	r.Post("/cart", h.AddToCart)
+	r.Patch("/orders/{id}/status", h.UpdateOrderStatus)
+
+	srv := &http.Server{
+		Addr:    ":8080",
+		Handler: r,
+	}
+
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("listen: %s\n", err)
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	log.Println("Shutting down server...")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Fatal("Server forced to shutdown: ", err)
+	}
+	log.Println("Server exiting")
+}

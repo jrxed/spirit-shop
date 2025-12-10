@@ -19,7 +19,7 @@ https://www.figma.com/design/meAYwhXlAUEXIXy4X8WBqI/site-model?node-id=1-652&m=d
 ### Модель данных (Backend)
 
 #### Сущность User (пользователь)
-- ID (int64)
+- ID
 - Email (уникальный)
 - PasswordHash
 - Username (никнейм)
@@ -59,11 +59,20 @@ https://www.figma.com/design/meAYwhXlAUEXIXy4X8WBqI/site-model?node-id=1-652&m=d
 - TotalAmount (decimal)
 - CreatedAt, UpdatedAt
 
+#### Сущность CartItem (элемент корзины)
+- ID
+- UserID --> User.ID (пользователь, у которого товар в корзине)
+- ProductID --> Product.ID (товар в корзине)
+- Quantity (int) -- количество единиц данного товара
+- CreatedAt, UpdatedAt
+
 #### Ключевые связи
 - User 1 --> N Product (один производитель может выставлять много товаров)
 - Product 1 --> N Review
 - User 1 --> N Review (один покупатель оставляет много отзывов)
 - User 1 --> N Order
+- User 1 --> N CartItem (один пользователь может иметь много элементов в корзине)
+- Product 1 --> N CartItem (один товар может быть в корзинах у разных пользователей)
 
 ### Запуск
 Чтобы запустить сайт, необходимо из директории `main project/spirit shop` запустить скрипты

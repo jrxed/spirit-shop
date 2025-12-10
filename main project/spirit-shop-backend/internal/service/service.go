@@ -1,0 +1,142 @@
+package service
+
+import (
+	"alcohol-shop-backend/internal/models"
+	"alcohol-shop-backend/internal/repository"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+)
+
+type Service struct {
+	repo *repository.Repository
+}
+
+func NewService(repo *repository.Repository) *Service {
+	return &Service{repo: repo}
+}
+
+// User
+func (s *Service) CreateUser(ctx context.Context, req *models.CreateUserRequest) (int64, error) {
+	hash := sha256.Sum256([]byte(req.Password))
+	user := &models.User{
+		Email:        req.Email,
+		PasswordHash: hex.EncodeToString(hash[:]),
+		Username:     req.Username,
+		AvatarURL:    req.AvatarURL,
+	}
+	return s.repo.CreateUser(ctx, user)
+}
+
+func (s *Service) GetUserByID(ctx context.Context, id int64) (*models.User, error) {
+	return s.repo.GetUserByID(ctx, id)
+}
+
+// Product
+func (s *Service) CreateProduct(ctx context.Context, req *models.CreateProductRequest) (int64, error) {
+	product := &models.Product{
+		Title:         req.Title,
+		Description:   req.Description,
+		Price:         req.Price,
+		VolumeML:      req.VolumeML,
+		Strength:      req.Strength,
+		Category:      req.Category,
+		Country:       req.Country,
+		Region:        req.Region,
+		ProducerID:    req.ProducerID,
+		ImageURL:      req.ImageURL,
+		StockQuantity: req.StockQuantity,
+	}
+	return s.repo.CreateProduct(ctx, product)
+}
+
+func (s *Service) GetProductByID(ctx context.Context, id int64) (*models.Product, error) {
+	return s.repo.GetProductByID(ctx, id)
+}
+
+// Review
+func (s *Service) CreateReview(ctx context.Context, req *models.CreateReviewRequest) (int64, error) {
+	review := &models.Review{
+		ProductID: req.ProductID,
+		AuthorID:  req.AuthorID,
+		Rating:    req.Rating,
+		Text:      req.Text,
+	}
+	return s.repo.CreateReview(ctx, review)
+}
+
+func (s *Service) GetReviewsByProductID(ctx context.Context, productID int64) ([]*models.Review, error) {
+	return s.repo.GetReviewsByProductID(ctx, productID)
+}
+
+// Order
+func (s *Service) CreateOrder(ctx context.Context, req *models.CreateOrderRequest) (int64, error) {
+	cartItems, err := s.repo.GetCartByUserID(ctx, req.UserID)
+	if err != nil || len(cartItems) == 0 {
+		return 0, errors.New("cart is empty or error")
+	}
+
+	var total float64
+	for _, item := range cartItems {
+		product, err := s.GetProductByID(ctx, item.ProductID)
+		if err != nil {
+			return 0, err
+		}
+		if product.StockQuantity < item.Quantity {
+			return 0, errors.New("insufficient stock")
+		}
+		total += product.Price * float64(item.Quantity)
+	}
+
+	// Deduct stock
+	for _, item := range cartItems {
+		err := s.repo.UpdateProductStock(ctx, item.ProductID, -item.Quantity)
+		if err != nil {
+			return 0, err
+		}
+	}
+
+	order := &models.Order{
+		UserID:      req.UserID,
+		Status:      "Pending",
+		TotalAmount: total,
+	}
+	id, err := s.repo.CreateOrder(ctx, order)
+	if err != nil {
+		return 0, err
+	}
+
+	// Clear cart
+	err = s.repo.ClearCart(ctx, req.UserID)
+	return id, err
+}
+
+func (s *Service) GetOrdersByUserID(ctx context.Context, userID int64) ([]*models.Order, error) {
+	return s.repo.GetOrdersByUserID(ctx, userID)
+}
+
+func (s *Service) UpdateOrderStatus(ctx context.Context, id int64, status string) error {
+	return s.repo.UpdateOrderStatus(ctx, id, status)
+}
+
+// Cart
+func (s *Service) AddToCart(ctx context.Context, req *models.AddToCartRequest) error {
+	product, err := s.GetProductByID(ctx, req.ProductID)
+	if err != nil {
+		return err
+	}
+	if product.StockQuantity < req.Quantity {
+		return errors.New("insufficient stock")
+	}
+	item := &models.CartItem{
+		UserID:    req.UserID,
+		ProductID: req.ProductID,
+		Quantity:  req.Quantity,
+	}
+	return s.repo.AddToCart(ctx, item)
+}
+
+func (s *Service) GetCartByUserID(ctx context.Context, userID int64) ([]*models.CartItem, error) {
+	return s.repo.GetCartByUserID(ctx, userID)
+}

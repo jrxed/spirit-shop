@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: spirit_shop
+    ports:
+      - "7000:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  migration:
+    image: migrate/migrate
+    volumes:
+      - ./migrations:/migrations
+    command: -path=/migrations/ -database postgres://admin:password@db:5432/spirit_shop?sslmode=disable up
+    depends_on:
+      - db
+
+volumes:
+  db_data:
