@@ -37,6 +37,7 @@ func main() {
 	r.Post("/users", h.CreateUser)
 	r.Get("/users/{id}", h.GetUserByID)
 	r.Post("/products", h.CreateProduct)
+	r.Get("/products", h.GetAllProducts)
 	r.Get("/products/{id}", h.GetProductByID)
 	r.Post("/reviews", h.CreateReview)
 	r.Get("/products/{id}/reviews", h.GetReviewsByProductID)

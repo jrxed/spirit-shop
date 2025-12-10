@@ -45,6 +45,28 @@ func (r *Repository) CreateProduct(ctx context.Context, product *models.Product)
 	return id, err
 }
 
+func (r *Repository) GetAllProducts(ctx context.Context) ([]*models.Product, error) {
+	rows, err := r.pool.Query(ctx, `
+    SELECT id, title, description, price, volume_ml, strength, category, country, region, producer_id, image_url, stock_quantity, average_rating, reviews_count, created_at, updated_at
+    FROM products
+  `)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []*models.Product
+	for rows.Next() {
+		product := &models.Product{}
+		err := rows.Scan(&product.ID, &product.Title, &product.Description, &product.Price, &product.VolumeML, &product.Strength, &product.Category, &product.Country, &product.Region, &product.ProducerID, &product.ImageURL, &product.StockQuantity, &product.AverageRating, &product.ReviewsCount, &product.CreatedAt, &product.UpdatedAt)
+		if err != nil {
+			return nil, err
+		}
+		products = append(products, product)
+	}
+	return products, nil
+}
+
 func (r *Repository) GetProductByID(ctx context.Context, id int64) (*models.Product, error) {
 	product := &models.Product{}
 	err := r.pool.QueryRow(ctx, `

@@ -17,7 +17,6 @@ func NewService(repo *repository.Repository) *Service {
 	return &Service{repo: repo}
 }
 
-// User
 func (s *Service) CreateUser(ctx context.Context, req *models.CreateUserRequest) (int64, error) {
 	hash := sha256.Sum256([]byte(req.Password))
 	user := &models.User{
@@ -33,7 +32,6 @@ func (s *Service) GetUserByID(ctx context.Context, id int64) (*models.User, erro
 	return s.repo.GetUserByID(ctx, id)
 }
 
-// Product
 func (s *Service) CreateProduct(ctx context.Context, req *models.CreateProductRequest) (int64, error) {
 	product := &models.Product{
 		Title:         req.Title,
@@ -51,11 +49,14 @@ func (s *Service) CreateProduct(ctx context.Context, req *models.CreateProductRe
 	return s.repo.CreateProduct(ctx, product)
 }
 
+func (s *Service) GetAllProducts(ctx context.Context) ([]*models.Product, error) {
+	return s.repo.GetAllProducts(ctx)
+}
+
 func (s *Service) GetProductByID(ctx context.Context, id int64) (*models.Product, error) {
 	return s.repo.GetProductByID(ctx, id)
 }
 
-// Review
 func (s *Service) CreateReview(ctx context.Context, req *models.CreateReviewRequest) (int64, error) {
 	review := &models.Review{
 		ProductID: req.ProductID,
@@ -70,7 +71,6 @@ func (s *Service) GetReviewsByProductID(ctx context.Context, productID int64) ([
 	return s.repo.GetReviewsByProductID(ctx, productID)
 }
 
-// Order
 func (s *Service) CreateOrder(ctx context.Context, req *models.CreateOrderRequest) (int64, error) {
 	cartItems, err := s.repo.GetCartByUserID(ctx, req.UserID)
 	if err != nil || len(cartItems) == 0 {
@@ -89,7 +89,6 @@ func (s *Service) CreateOrder(ctx context.Context, req *models.CreateOrderReques
 		total += product.Price * float64(item.Quantity)
 	}
 
-	// Deduct stock
 	for _, item := range cartItems {
 		err := s.repo.UpdateProductStock(ctx, item.ProductID, -item.Quantity)
 		if err != nil {
@@ -107,7 +106,6 @@ func (s *Service) CreateOrder(ctx context.Context, req *models.CreateOrderReques
 		return 0, err
 	}
 
-	// Clear cart
 	err = s.repo.ClearCart(ctx, req.UserID)
 	return id, err
 }
@@ -120,7 +118,6 @@ func (s *Service) UpdateOrderStatus(ctx context.Context, id int64, status string
 	return s.repo.UpdateOrderStatus(ctx, id, status)
 }
 
-// Cart
 func (s *Service) AddToCart(ctx context.Context, req *models.AddToCartRequest) error {
 	product, err := s.GetProductByID(ctx, req.ProductID)
 	if err != nil {
