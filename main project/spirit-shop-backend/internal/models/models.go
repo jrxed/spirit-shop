@@ -10,55 +10,67 @@ type User struct {
 	AvatarURL    *string   `json:"avatar_url,omitempty"`
 	Rating       float64   `json:"rating"`
 	RatingCount  int       `json:"rating_count"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	CreatedAt    string    `json:"created_at"`
+	UpdatedAt    string    `json:"updated_at"`
+	CreatedAtRaw time.Time `json:"created_at_raw"`
+	UpdatedAtRaw time.Time `json:"updated_at_raw"`
 }
 
 type Product struct {
-	ID            int64     `json:"id"`
-	Title         string    `json:"title"`
-	Description   string    `json:"description"`
-	Price         float64   `json:"price"`
-	VolumeML      int       `json:"volume_ml"`
-	Strength      float64   `json:"strength"`
-	Category      string    `json:"category"`
-	Country       *string   `json:"country,omitempty"`
-	Region        *string   `json:"region,omitempty"`
-	ProducerID    int64     `json:"producer_id"`
-	ImageURL      *string   `json:"image_url,omitempty"`
-	StockQuantity int       `json:"stock_quantity"`
-	AverageRating float64   `json:"average_rating"`
-	ReviewsCount  int       `json:"reviews_count"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID               int64     `json:"id"`
+	Title            string    `json:"title"`
+	Description      string    `json:"description"`
+	Price            float64   `json:"price"`
+	VolumeML         int       `json:"volume_ml"`
+	Strength         float64   `json:"strength"`
+	Category         string    `json:"category"`
+	Country          *string   `json:"country,omitempty"`
+	Region           *string   `json:"region,omitempty"`
+	ProducerID       int64     `json:"producer_id"`
+	ProducerUsername *string   `json:"producer_username,omitempty"`
+	ImageURL         *string   `json:"image_url,omitempty"`
+	StockQuantity    int       `json:"stock_quantity"`
+	AverageRating    float64   `json:"average_rating"`
+	ReviewsCount     int       `json:"reviews_count"`
+	CreatedAt        string    `json:"created_at"`
+	UpdatedAt        string    `json:"updated_at"`
+	CreatedAtRaw     time.Time `json:"created_at_raw"`
+	UpdatedAtRaw     time.Time `json:"updated_at_raw"`
 }
 
 type Review struct {
-	ID        int64     `json:"id"`
-	ProductID int64     `json:"product_id"`
-	AuthorID  int64     `json:"author_id"`
-	Rating    int       `json:"rating"`
-	Text      *string   `json:"text,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID           int64     `json:"id"`
+	ProductID    int64     `json:"product_id"`
+	AuthorID     int64     `json:"author_id"`
+	Username     *string   `json:"username"`
+	Rating       int       `json:"rating"`
+	Text         *string   `json:"text,omitempty"`
+	CreatedAt    string    `json:"created_at"`
+	UpdatedAt    string    `json:"updated_at"`
+	CreatedAtRaw time.Time `json:"created_at_raw"`
+	UpdatedAtRaw time.Time `json:"updated_at_raw"`
 }
 
 type Order struct {
-	ID          int64     `json:"id"`
-	UserID      int64     `json:"user_id"`
-	Status      string    `json:"status"`
-	TotalAmount float64   `json:"total_amount"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID           int64     `json:"id"`
+	UserID       int64     `json:"user_id"`
+	Status       string    `json:"status"`
+	TotalAmount  float64   `json:"total_amount"`
+	CreatedAt    string    `json:"created_at"`
+	UpdatedAt    string    `json:"updated_at"`
+	CreatedAtRaw time.Time `json:"created_at_raw"`
+	UpdatedAtRaw time.Time `json:"updated_at_raw"`
 }
 
 type CartItem struct {
-	ID        int64     `json:"id"`
-	UserID    int64     `json:"user_id"`
-	ProductID int64     `json:"product_id"`
-	Quantity  int       `json:"quantity"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID           int64     `json:"id"`
+	UserID       int64     `json:"user_id"`
+	ProductID    int64     `json:"product_id"`
+	Quantity     int       `json:"quantity"`
+	CreatedAt    string    `json:"created_at"`
+	UpdatedAt    string    `json:"updated_at"`
+	CreatedAtRaw time.Time `json:"created_at_raw"`
+	UpdatedAtRaw time.Time `json:"updated_at_raw"`
 }
 
 type CreateUserRequest struct {
@@ -84,7 +96,7 @@ type CreateProductRequest struct {
 	Region        *string `json:"region,omitempty"`
 	ProducerID    int64   `json:"producer_id"`
 	ImageURL      *string `json:"image_url,omitempty"`
-	StockQuantity string  `json:"stock_quantity"`
+	StockQuantity int64   `json:"stock_quantity"`
 }
 
 type CreateReviewRequest struct {

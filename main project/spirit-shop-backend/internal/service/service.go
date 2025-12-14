@@ -74,23 +74,20 @@ func (s *Service) CreateProduct(ctx context.Context, req *models.CreateProductRe
 	if err != nil {
 		return 0, errors.New("invalid strength format")
 	}
-	stockQuantity, err := strconv.ParseInt(req.StockQuantity, 10, 32)
-	if err != nil {
-		return 0, errors.New("invalid stock_quantity format")
-	}
 
 	product := &models.Product{
-		Title:         req.Title,
-		Description:   req.Description,
-		Price:         price,
-		VolumeML:      int(volumeML),
-		Strength:      strength,
-		Category:      req.Category,
-		Country:       req.Country,
-		Region:        req.Region,
-		ProducerID:    req.ProducerID,
-		ImageURL:      req.ImageURL,
-		StockQuantity: int(stockQuantity),
+		Title:            req.Title,
+		Description:      req.Description,
+		Price:            price,
+		VolumeML:         int(volumeML),
+		Strength:         strength,
+		Category:         req.Category,
+		Country:          req.Country,
+		Region:           req.Region,
+		ProducerID:       req.ProducerID,
+		ProducerUsername: nil,
+		ImageURL:         req.ImageURL,
+		StockQuantity:    int(req.StockQuantity),
 	}
 	return s.repo.CreateProduct(ctx, product)
 }
@@ -110,7 +107,36 @@ func (s *Service) CreateReview(ctx context.Context, req *models.CreateReviewRequ
 		Rating:    req.Rating,
 		Text:      req.Text,
 	}
-	return s.repo.CreateReview(ctx, review)
+	id, err := s.repo.CreateReview(ctx, review)
+	if err != nil {
+		return 0, err
+	}
+
+	productAvg, productCount, err := s.repo.GetAverageAndCountForProduct(ctx, req.ProductID)
+	if err != nil {
+		return id, err
+	}
+	err = s.repo.UpdateProductRating(ctx, req.ProductID, productAvg, productCount)
+	if err != nil {
+		return id, err
+	}
+
+	product, err := s.GetProductByID(ctx, req.ProductID)
+	if err != nil {
+		return id, err
+	}
+	producerID := product.ProducerID
+
+	userAvg, userCount, err := s.repo.GetAverageAndCountForUserProducts(ctx, producerID)
+	if err != nil {
+		return id, err
+	}
+	err = s.repo.UpdateUserRating(ctx, producerID, userAvg, userCount)
+	if err != nil {
+		return id, err
+	}
+
+	return id, nil
 }
 
 func (s *Service) GetReviewsByProductID(ctx context.Context, productID int64) ([]*models.Review, error) {
@@ -172,13 +198,26 @@ func (s *Service) AddToCart(ctx context.Context, req *models.AddToCartRequest) e
 	if err != nil {
 		return err
 	}
-	if product.StockQuantity < req.Quantity {
+	currentItems, err := s.repo.GetCartByUserID(ctx, req.UserID)
+	if err != nil {
+		return err
+	}
+	currentQty := 0
+	for _, item := range currentItems {
+		if item.ProductID == req.ProductID {
+			currentQty = item.Quantity
+			break
+		}
+	}
+	targetQuantity := currentQty + req.Quantity
+
+	if product.StockQuantity < targetQuantity {
 		return errors.New("insufficient stock")
 	}
 	item := &models.CartItem{
 		UserID:    req.UserID,
 		ProductID: req.ProductID,
-		Quantity:  req.Quantity,
+		Quantity:  targetQuantity,
 	}
 	return s.repo.AddToCart(ctx, item)
 }

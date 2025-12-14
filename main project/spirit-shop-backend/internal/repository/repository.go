@@ -2,10 +2,19 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"spirit-shop-backend/internal/models"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func formatDate(t time.Time) string {
+	day := t.Day()
+	month := t.Month().String()
+	year := t.Year()
+	return fmt.Sprintf("%s %d, %d", month, day, year)
+}
 
 type Repository struct {
 	pool *pgxpool.Pool
@@ -29,10 +38,12 @@ func (r *Repository) GetUserByID(ctx context.Context, id int64) (*models.User, e
 	err := r.pool.QueryRow(ctx, `
 		SELECT id, email, username, avatar_url, rating, rating_count, created_at, updated_at
 		FROM users WHERE id = $1
-	`, id).Scan(&user.ID, &user.Email, &user.Username, &user.AvatarURL, &user.Rating, &user.RatingCount, &user.CreatedAt, &user.UpdatedAt)
+	`, id).Scan(&user.ID, &user.Email, &user.Username, &user.AvatarURL, &user.Rating, &user.RatingCount, &user.CreatedAtRaw, &user.UpdatedAtRaw)
 	if err != nil {
 		return nil, err
 	}
+	user.CreatedAt = formatDate(user.CreatedAtRaw)
+	user.UpdatedAt = formatDate(user.UpdatedAtRaw)
 	return user, nil
 }
 
@@ -41,10 +52,12 @@ func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*models.
 	err := r.pool.QueryRow(ctx, `
 		SELECT id, email, password_hash, username, avatar_url, rating, rating_count, created_at, updated_at
 		FROM users WHERE email = $1
-	`, email).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.Username, &user.AvatarURL, &user.Rating, &user.RatingCount, &user.CreatedAt, &user.UpdatedAt)
+	`, email).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.Username, &user.AvatarURL, &user.Rating, &user.RatingCount, &user.CreatedAtRaw, &user.UpdatedAtRaw)
 	if err != nil {
 		return nil, err
 	}
+	user.CreatedAt = formatDate(user.CreatedAtRaw)
+	user.UpdatedAt = formatDate(user.UpdatedAtRaw)
 	return user, nil
 }
 
@@ -59,8 +72,9 @@ func (r *Repository) CreateProduct(ctx context.Context, product *models.Product)
 
 func (r *Repository) GetAllProducts(ctx context.Context) ([]*models.Product, error) {
 	rows, err := r.pool.Query(ctx, `
-    SELECT id, title, description, price, volume_ml, strength, category, country, region, producer_id, image_url, stock_quantity, average_rating, reviews_count, created_at, updated_at
-    FROM products
+    SELECT p.id, p.title, p.description, p.price, p.volume_ml, p.strength, p.category, p.country, p.region, p.producer_id, u.username as producer_username, p.image_url, p.stock_quantity, p.average_rating, p.reviews_count, p.created_at, p.updated_at
+    FROM products p
+		JOIN users u ON p.producer_id = u.id
   `)
 	if err != nil {
 		return nil, err
@@ -70,10 +84,12 @@ func (r *Repository) GetAllProducts(ctx context.Context) ([]*models.Product, err
 	var products []*models.Product
 	for rows.Next() {
 		product := &models.Product{}
-		err := rows.Scan(&product.ID, &product.Title, &product.Description, &product.Price, &product.VolumeML, &product.Strength, &product.Category, &product.Country, &product.Region, &product.ProducerID, &product.ImageURL, &product.StockQuantity, &product.AverageRating, &product.ReviewsCount, &product.CreatedAt, &product.UpdatedAt)
+		err := rows.Scan(&product.ID, &product.Title, &product.Description, &product.Price, &product.VolumeML, &product.Strength, &product.Category, &product.Country, &product.Region, &product.ProducerID, &product.ProducerUsername, &product.ImageURL, &product.StockQuantity, &product.AverageRating, &product.ReviewsCount, &product.CreatedAtRaw, &product.UpdatedAtRaw)
 		if err != nil {
 			return nil, err
 		}
+		product.CreatedAt = formatDate(product.CreatedAtRaw)
+		product.UpdatedAt = formatDate(product.UpdatedAtRaw)
 		products = append(products, product)
 	}
 	return products, nil
@@ -82,12 +98,16 @@ func (r *Repository) GetAllProducts(ctx context.Context) ([]*models.Product, err
 func (r *Repository) GetProductByID(ctx context.Context, id int64) (*models.Product, error) {
 	product := &models.Product{}
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, title, description, price, volume_ml, strength, category, country, region, producer_id, image_url, stock_quantity, average_rating, reviews_count, created_at, updated_at
-		FROM products WHERE id = $1
-	`, id).Scan(&product.ID, &product.Title, &product.Description, &product.Price, &product.VolumeML, &product.Strength, &product.Category, &product.Country, &product.Region, &product.ProducerID, &product.ImageURL, &product.StockQuantity, &product.AverageRating, &product.ReviewsCount, &product.CreatedAt, &product.UpdatedAt)
+    SELECT p.id, p.title, p.description, p.price, p.volume_ml, p.strength, p.category, p.country, p.region, p.producer_id, u.username as producer_username, p.image_url, p.stock_quantity, p.average_rating, p.reviews_count, p.created_at, p.updated_at
+		FROM products p
+		JOIN users u ON p.producer_id = u.id
+		WHERE p.id = $1
+	`, id).Scan(&product.ID, &product.Title, &product.Description, &product.Price, &product.VolumeML, &product.Strength, &product.Category, &product.Country, &product.Region, &product.ProducerID, &product.ProducerUsername, &product.ImageURL, &product.StockQuantity, &product.AverageRating, &product.ReviewsCount, &product.CreatedAtRaw, &product.UpdatedAtRaw)
 	if err != nil {
 		return nil, err
 	}
+	product.CreatedAt = formatDate(product.CreatedAtRaw)
+	product.UpdatedAt = formatDate(product.UpdatedAtRaw)
 	return product, nil
 }
 
@@ -102,8 +122,10 @@ func (r *Repository) CreateReview(ctx context.Context, review *models.Review) (i
 
 func (r *Repository) GetReviewsByProductID(ctx context.Context, productID int64) ([]*models.Review, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, product_id, author_id, rating, text, created_at, updated_at
-		FROM reviews WHERE product_id = $1
+		SELECT r.id, r.product_id, r.author_id, u.username, r.rating, r.text, r.created_at, r.updated_at
+		FROM reviews r
+		JOIN users u ON r.author_id = u.id
+		WHERE product_id = $1
 	`, productID)
 	if err != nil {
 		return nil, err
@@ -113,10 +135,12 @@ func (r *Repository) GetReviewsByProductID(ctx context.Context, productID int64)
 	var reviews []*models.Review
 	for rows.Next() {
 		review := &models.Review{}
-		err := rows.Scan(&review.ID, &review.ProductID, &review.AuthorID, &review.Rating, &review.Text, &review.CreatedAt, &review.UpdatedAt)
+		err := rows.Scan(&review.ID, &review.ProductID, &review.AuthorID, &review.Username, &review.Rating, &review.Text, &review.CreatedAtRaw, &review.UpdatedAtRaw)
 		if err != nil {
 			return nil, err
 		}
+		review.CreatedAt = formatDate(review.CreatedAtRaw)
+		review.UpdatedAt = formatDate(review.UpdatedAtRaw)
 		reviews = append(reviews, review)
 	}
 	return reviews, nil
@@ -151,10 +175,12 @@ func (r *Repository) GetOrdersByUserID(ctx context.Context, userID int64) ([]*mo
 	var orders []*models.Order
 	for rows.Next() {
 		order := &models.Order{}
-		err := rows.Scan(&order.ID, &order.UserID, &order.Status, &order.TotalAmount, &order.CreatedAt, &order.UpdatedAt)
+		err := rows.Scan(&order.ID, &order.UserID, &order.Status, &order.TotalAmount, &order.CreatedAtRaw, &order.UpdatedAtRaw)
 		if err != nil {
 			return nil, err
 		}
+		order.CreatedAt = formatDate(order.CreatedAtRaw)
+		order.UpdatedAt = formatDate(order.UpdatedAtRaw)
 		orders = append(orders, order)
 	}
 	return orders, nil
@@ -194,10 +220,12 @@ func (r *Repository) GetCartByUserID(ctx context.Context, userID int64) ([]*mode
 	var items []*models.CartItem
 	for rows.Next() {
 		item := &models.CartItem{}
-		err := rows.Scan(&item.ID, &item.UserID, &item.ProductID, &item.Quantity, &item.CreatedAt, &item.UpdatedAt)
+		err := rows.Scan(&item.ID, &item.UserID, &item.ProductID, &item.Quantity, &item.CreatedAtRaw, &item.UpdatedAtRaw)
 		if err != nil {
 			return nil, err
 		}
+		item.CreatedAt = formatDate(item.CreatedAtRaw)
+		item.UpdatedAt = formatDate(item.UpdatedAtRaw)
 		items = append(items, item)
 	}
 	return items, nil
@@ -205,5 +233,46 @@ func (r *Repository) GetCartByUserID(ctx context.Context, userID int64) ([]*mode
 
 func (r *Repository) ClearCart(ctx context.Context, userID int64) error {
 	_, err := r.pool.Exec(ctx, `DELETE FROM cart_items WHERE user_id = $1`, userID)
+	return err
+}
+
+func (r *Repository) GetAverageAndCountForProduct(ctx context.Context, productID int64) (float64, int, error) {
+	var avg float64
+	var count int
+	err := r.pool.QueryRow(ctx, `
+		SELECT COALESCE(AVG(rating)::float, 0), COUNT(*) 
+		FROM reviews 
+		WHERE product_id = $1
+	`, productID).Scan(&avg, &count)
+	return avg, count, err
+}
+
+func (r *Repository) GetAverageAndCountForUserProducts(ctx context.Context, userID int64) (float64, int, error) {
+	var avg float64
+	var count int
+	err := r.pool.QueryRow(ctx, `
+		SELECT COALESCE(AVG(r.rating)::float, 0), COUNT(*) 
+		FROM reviews r 
+		JOIN products p ON r.product_id = p.id 
+		WHERE p.producer_id = $1
+	`, userID).Scan(&avg, &count)
+	return avg, count, err
+}
+
+func (r *Repository) UpdateProductRating(ctx context.Context, productID int64, avg float64, count int) error {
+	_, err := r.pool.Exec(ctx, `
+		UPDATE products 
+		SET average_rating = $1, reviews_count = $2, updated_at = CURRENT_TIMESTAMP 
+		WHERE id = $3
+	`, avg, count, productID)
+	return err
+}
+
+func (r *Repository) UpdateUserRating(ctx context.Context, userID int64, avg float64, count int) error {
+	_, err := r.pool.Exec(ctx, `
+		UPDATE users 
+		SET rating = $1, rating_count = $2, updated_at = CURRENT_TIMESTAMP 
+		WHERE id = $3
+	`, avg, count, userID)
 	return err
 }

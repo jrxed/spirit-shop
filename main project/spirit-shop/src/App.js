@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import CartProvider from './components/CartContext';
 import AuthProvider, { useAuth } from './components/AuthContext';
 import Header from './components/Header';
@@ -12,6 +12,23 @@ import Profile from './components/Profile';
 import AddProduct from './components/AddProduct';
 import Auth from './components/Auth';
 import { getAllProducts } from './api';
+
+const PrivateRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <div>Loading...</div>;
+
+  return user ? children : <Navigate to="/auth" state={{ from: location }} replace />;
+};
+
+const AuthRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+
+  if (loading) return <div>Loading...</div>;
+
+  return !user ? children : <Navigate to="/" replace />;
+};
 
 function App() {
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -86,27 +103,49 @@ function App() {
           <Header searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
           <Routes>
             <Route path="/" element={
-              <>
-                <Intro />
-                <CategoriesNav 
-                  selectedCategory={selectedCategory}
-                  onCategoryChange={setSelectedCategory}
-                  selectedStock={selectedStock}
-                  onStockChange={setSelectedStock}
-                  sortBy={sortBy}
-                  onSortChange={setSortBy}
-                />
-                <Products 
-                  products={filteredAndSortedProducts}
-                  selectedCategory={selectedCategory}
-                />
-              </>
+              <PrivateRoute>
+                <>
+                  <Intro />
+                  <CategoriesNav 
+                    selectedCategory={selectedCategory}
+                    onCategoryChange={setSelectedCategory}
+                    selectedStock={selectedStock}
+                    onStockChange={setSelectedStock}
+                    sortBy={sortBy}
+                    onSortChange={setSortBy}
+                  />
+                  <Products 
+                    products={filteredAndSortedProducts}
+                    selectedCategory={selectedCategory}
+                  />
+                </>
+              </PrivateRoute>
             } />
-            <Route path="/product/:id" element={<ProductDetail />} />
-            <Route path="/cart" element={<Cart />} />
-            <Route path="/profile/:id" element={<Profile />} />
-            <Route path="/add-product" element={<AddProduct />} />
-            <Route path="/auth" element={<Auth />} />
+            <Route path="/product/:id" element={
+              <PrivateRoute>
+                <ProductDetail />
+              </PrivateRoute>
+            } />
+            <Route path="/cart" element={
+              <PrivateRoute>
+                <Cart />
+              </PrivateRoute>
+            } />
+            <Route path="/profile/:id" element={
+              <PrivateRoute>
+                <Profile />
+              </PrivateRoute>
+            } />
+            <Route path="/add-product" element={
+              <PrivateRoute>
+                <AddProduct />
+              </PrivateRoute>
+            } />
+            <Route path="/auth" element={
+              <AuthRoute>
+                <Auth />
+              </AuthRoute>
+            } />
           </Routes>
         </div>
       </CartProvider>

@@ -11,14 +11,14 @@ const ProductCard = ({ product }) => {
     reviews_count,
     strength,
     volume_ml,
-    producer_id: sellerId,
+    producer_id,
+    producer_username,
     price,
     stock_quantity
   } = product;
   const outOfStock = stock_quantity === 0;
-  const rating = `⭐ ${average_rating} (${reviews_count})`;
+  const rating = `⭐ ${parseFloat(average_rating).toFixed(2)} (${reviews_count})`;
   const abv = `${strength}% ABV · ${volume_ml}ml`;
-  const seller = '🍷 Producer';
 
   return (
     <Link to={`/product/${id}`} className="product-card-link">
@@ -33,11 +33,11 @@ const ProductCard = ({ product }) => {
           <div className="product-desc">{description}</div>
           <div className="product-rating">{rating} · {abv}</div>
           <Link 
-            to={`/profile/${sellerId}`}
+            to={`/profile/${producer_id}`}
             className="product-seller"
             onClick={(e) => e.stopPropagation()}
           >
-            {seller}
+            {producer_username}
           </Link>
           <div className="product-price">${price}</div>
           <button 

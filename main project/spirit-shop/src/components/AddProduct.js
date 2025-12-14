@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { createProduct, getAllProducts, uploadImage } from '../api';
+import { createProduct, uploadImage } from '../api';
 
 const AddProduct = () => {
+  const categories = ['All', 'Wine', 'Spirits', 'Beer', 'Champagne', 'Whiskey', 'Vodka', 'Rum', 'Other'];
+
   const navigate = useNavigate();
-  const [categories, setCategories] = useState([]);
   const [file, setFile] = useState(null);
   const [previewURL, setPreviewURL] = useState('');
   const [formData, setFormData] = useState({
@@ -30,16 +31,6 @@ const AddProduct = () => {
     image_url: '',
     producer_id: 1,
   };
-
-  useEffect(() => {
-    async function fetchCategories() {
-      const products = await getAllProducts();
-      const uniqueCats = [...new Set(products.map(p => p.category))];
-      setCategories(uniqueCats);
-      setFormData(prev => ({ ...prev, category: uniqueCats[0] || 'Whiskey' }));
-    }
-    fetchCategories();
-  }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });

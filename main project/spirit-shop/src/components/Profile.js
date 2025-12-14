@@ -49,11 +49,10 @@ const Profile = () => {
         <div className="seller-info">
           <h1>{profile.username} <span className="verified-badge">Verified Seller</span></h1>
           <p className="seller-email">✉️ {profile.email}</p>
-          <p className="seller-location">📍 Location not set</p>
           <p className="seller-member">🗓 Member since {profile.created_at}</p>
         </div>
         <div className="seller-stats">
-          <p>⭐ {profile.rating} seller rating ({profile.rating_count})</p>
+          <p>⭐ {parseFloat(profile.rating).toFixed(2)} seller rating ({profile.rating_count})</p>
           <p>{products.length} products sold</p>
           {isOwnProfile && (
             <p>Products bought not implemented</p>
@@ -66,12 +65,6 @@ const Profile = () => {
           onClick={() => setActiveTab('products')}
         >
           Products ({products.length})
-        </button>
-        <button 
-          className={`tab-button ${activeTab === 'reviews' ? 'active' : ''}`} 
-          onClick={() => setActiveTab('reviews')}
-        >
-          Reviews
         </button>
         {isOwnProfile && (
           <button 
@@ -89,14 +82,9 @@ const Profile = () => {
           ))}
         </div>
       )}
-      {activeTab === 'reviews' && (
-        <div className="seller-reviews">
-          <p>No reviews available yet.</p>
-        </div>
-      )}
       {isOwnProfile && activeTab === 'orders' && (
         <div className="user-orders">
-          {orders.map((order) => (
+          {orders && orders.map((order) => (
             <div key={order.id} className="order-item">
               <div className="order-id">{order.id}</div>
               <div className="order-date">{order.created_at} · Items not loaded</div>

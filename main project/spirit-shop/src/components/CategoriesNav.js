@@ -4,7 +4,7 @@ import StockDropdown from './StockDropdown';
 import SortDropdown from './SortDropdown';
 
 const CategoriesNav = ({ selectedCategory, onCategoryChange, selectedStock, onStockChange, sortBy, onSortChange }) => {
-  const categories = ['All', 'Wine', 'Spirits', 'Beer', 'Champagne', 'Whiskey', 'Vodka', 'Rum'];
+  const categories = ['All', 'Wine', 'Spirits', 'Beer', 'Champagne', 'Whiskey', 'Vodka', 'Rum', 'Other'];
   const stockOptions = ['All', 'In Stock', 'Out of Stock'];
   const sortOptions = ['Highest Rated', 'Price: Low to High', 'Price: High to Low', 'Name A-Z'];
 
