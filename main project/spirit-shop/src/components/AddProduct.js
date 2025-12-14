@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { createProduct, uploadImage } from '../api';
 
 const AddProduct = () => {
-  const categories = ['All', 'Wine', 'Spirits', 'Beer', 'Champagne', 'Whiskey', 'Vodka', 'Rum', 'Other'];
+  const categories = ['Wine', 'Spirits', 'Beer', 'Champagne', 'Whiskey', 'Vodka', 'Rum', 'Other'];
 
   const navigate = useNavigate();
   const [file, setFile] = useState(null);
