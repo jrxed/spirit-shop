@@ -77,8 +77,29 @@ https://www.figma.com/design/meAYwhXlAUEXIXy4X8WBqI/site-model?node-id=1-652&m=d
 ### Запуск
 Чтобы запустить сайт, необходимо из директории `main project/spirit shop` запустить скрипты
 
-```npm install```
+```
+npm install
+npm run start
+```
 
-```npm run start```
+Также в директории `main project/spirit-shop-backend` поднять докер с базой данных и запустить миграции:
 
-Сайт будет доступен на `localhost:3000`
+```
+docker compose up -d db
+docker compose up -d migration
+```
+
+И запустить сам бэкэнд, перед этим установив зависимости:
+```
+go mod tidy
+go run cmd/app/main.go
+```
+
+Сайт будет доступен на `localhost:3000`, бэкэнд на `localhost:8080`
+
+Для запуска отминки запустить
+```
+go mod tidy
+go run cmd/admin/admin.go
+```
+Админка будет доступна на `localhost:8090`
