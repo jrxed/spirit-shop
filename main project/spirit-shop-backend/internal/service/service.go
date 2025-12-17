@@ -185,21 +185,78 @@ func (s *Service) CreateOrder(ctx context.Context, req *models.CreateOrderReques
 		return 0, errors.New("cart is empty or error")
 	}
 
-	var total float64
-	for _, item := range cartItems {
-		product, err := s.repo.GetProductByID(ctx, tx, item.ProductID)
-		if err != nil {
-			return 0, err
-		}
-		if product.StockQuantity < item.Quantity {
-			return 0, errors.New("insufficient stock")
-		}
-		total += product.Price * float64(item.Quantity)
+	productIDs := make([]int64, len(cartItems))
+	for i, item := range cartItems {
+		productIDs[i] = item.ProductID
 	}
 
-	for _, item := range cartItems {
-		err := s.repo.UpdateProductStock(ctx, tx, item.ProductID, -item.Quantity)
-		if err != nil {
+	rows, err := tx.Query(ctx, `
+		SELECT id, price, stock_quantity
+		FROM products
+		WHERE id = ANY($1)
+		FOR UPDATE
+	`, productIDs)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+
+	productMap := make(map[int64]struct {
+		price float64
+		stock int
+	})
+	for rows.Next() {
+		var id int64
+		var price float64
+		var stock int
+		if err := rows.Scan(&id, &price, &stock); err != nil {
+			return 0, err
+		}
+		productMap[id] = struct {
+			price float64
+			stock int
+		}{price: price, stock: stock}
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+
+	var total float64
+	deltas := make([]struct {
+		id    int64
+		delta int
+	}, len(cartItems))
+	for i, item := range cartItems {
+		p, ok := productMap[item.ProductID]
+		if !ok {
+			return 0, errors.New("product not found")
+		}
+		if p.stock < item.Quantity {
+			return 0, errors.New("insufficient stock")
+		}
+		total += p.price * float64(item.Quantity)
+		deltas[i] = struct {
+			id    int64
+			delta int
+		}{id: item.ProductID, delta: -item.Quantity}
+	}
+
+	if len(deltas) > 0 {
+		query := `UPDATE products AS p
+			SET stock_quantity = p.stock_quantity + v.delta
+			FROM (VALUES `
+		args := make([]interface{}, 0, len(deltas)*2)
+		for i, d := range deltas {
+			if i > 0 {
+				query += ", "
+			}
+			query += fmt.Sprintf("($%d::bigint, $%d::bigint)", i*2+1, i*2+2)
+			args = append(args, d.id, d.delta)
+		}
+		query += `) AS v(id, delta)
+			WHERE p.id = v.id`
+
+		if _, err := tx.Exec(ctx, query, args...); err != nil {
 			return 0, err
 		}
 	}
