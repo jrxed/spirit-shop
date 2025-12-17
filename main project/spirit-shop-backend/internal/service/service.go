@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -28,6 +30,19 @@ func NewService(repo *repository.Repository) *Service {
 	return &Service{repo: repo}
 }
 
+func (s *Service) beginTx(ctx context.Context) (*pgxpool.Conn, pgx.Tx, error) {
+	conn, err := s.repo.Pool().Acquire(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	tx, err := conn.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		conn.Release()
+		return nil, nil, err
+	}
+	return conn, tx, nil
+}
+
 func (s *Service) CreateUser(ctx context.Context, req *models.CreateUserRequest) (int64, error) {
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
@@ -39,11 +54,11 @@ func (s *Service) CreateUser(ctx context.Context, req *models.CreateUserRequest)
 		Username:     req.Username,
 		AvatarURL:    req.AvatarURL,
 	}
-	return s.repo.CreateUser(ctx, user)
+	return s.repo.CreateUser(ctx, nil, user)
 }
 
 func (s *Service) Login(ctx context.Context, req *models.LoginRequest) (string, error) {
-	user, err := s.repo.GetUserByEmail(ctx, req.Email)
+	user, err := s.repo.GetUserByEmail(ctx, nil, req.Email)
 	if err != nil {
 		return "", errors.New("user not found")
 	}
@@ -58,7 +73,7 @@ func (s *Service) Login(ctx context.Context, req *models.LoginRequest) (string, 
 }
 
 func (s *Service) GetUserByID(ctx context.Context, id int64) (*models.User, error) {
-	return s.repo.GetUserByID(ctx, id)
+	return s.repo.GetUserByID(ctx, nil, id)
 }
 
 func (s *Service) CreateProduct(ctx context.Context, req *models.CreateProductRequest) (int64, error) {
@@ -74,6 +89,10 @@ func (s *Service) CreateProduct(ctx context.Context, req *models.CreateProductRe
 	if err != nil {
 		return 0, errors.New("invalid strength format")
 	}
+	stockQuantity, err := strconv.ParseInt(req.StockQuantity, 10, 32)
+	if err != nil {
+		return 0, errors.New("invalid stock_quantity format")
+	}
 
 	product := &models.Product{
 		Title:            req.Title,
@@ -87,71 +106,88 @@ func (s *Service) CreateProduct(ctx context.Context, req *models.CreateProductRe
 		ProducerID:       req.ProducerID,
 		ProducerUsername: nil,
 		ImageURL:         req.ImageURL,
-		StockQuantity:    int(req.StockQuantity),
+		StockQuantity:    int(stockQuantity),
 	}
-	return s.repo.CreateProduct(ctx, product)
+	return s.repo.CreateProduct(ctx, nil, product)
 }
 
 func (s *Service) GetAllProducts(ctx context.Context) ([]*models.Product, error) {
-	return s.repo.GetAllProducts(ctx)
+	return s.repo.GetAllProducts(ctx, nil)
 }
 
 func (s *Service) GetProductByID(ctx context.Context, id int64) (*models.Product, error) {
-	return s.repo.GetProductByID(ctx, id)
+	return s.repo.GetProductByID(ctx, nil, id)
 }
 
 func (s *Service) CreateReview(ctx context.Context, req *models.CreateReviewRequest) (int64, error) {
+	conn, tx, err := s.beginTx(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Release()
+	defer tx.Rollback(ctx)
+
 	review := &models.Review{
 		ProductID: req.ProductID,
 		AuthorID:  req.AuthorID,
 		Rating:    req.Rating,
 		Text:      req.Text,
 	}
-	id, err := s.repo.CreateReview(ctx, review)
+	id, err := s.repo.CreateReview(ctx, tx, review)
 	if err != nil {
 		return 0, err
 	}
 
-	productAvg, productCount, err := s.repo.GetAverageAndCountForProduct(ctx, req.ProductID)
+	productAvg, productCount, err := s.repo.GetAverageAndCountForProduct(ctx, tx, req.ProductID)
 	if err != nil {
 		return id, err
 	}
-	err = s.repo.UpdateProductRating(ctx, req.ProductID, productAvg, productCount)
+	err = s.repo.UpdateProductRating(ctx, tx, req.ProductID, productAvg, productCount)
 	if err != nil {
 		return id, err
 	}
 
-	product, err := s.GetProductByID(ctx, req.ProductID)
+	product, err := s.repo.GetProductByID(ctx, tx, req.ProductID)
 	if err != nil {
 		return id, err
 	}
 	producerID := product.ProducerID
 
-	userAvg, userCount, err := s.repo.GetAverageAndCountForUserProducts(ctx, producerID)
+	userAvg, userCount, err := s.repo.GetAverageAndCountForUserProducts(ctx, tx, producerID)
 	if err != nil {
 		return id, err
 	}
-	err = s.repo.UpdateUserRating(ctx, producerID, userAvg, userCount)
+	err = s.repo.UpdateUserRating(ctx, tx, producerID, userAvg, userCount)
 	if err != nil {
 		return id, err
 	}
 
+	if err := tx.Commit(ctx); err != nil {
+		return id, err
+	}
 	return id, nil
 }
 
 func (s *Service) GetReviewsByProductID(ctx context.Context, productID int64) ([]*models.Review, error) {
-	return s.repo.GetReviewsByProductID(ctx, productID)
+	return s.repo.GetReviewsByProductID(ctx, nil, productID)
 }
 
 func (s *Service) CreateOrder(ctx context.Context, req *models.CreateOrderRequest) (int64, error) {
-	cartItems, err := s.repo.GetCartByUserID(ctx, req.UserID)
+	conn, tx, err := s.beginTx(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Release()
+	defer tx.Rollback(ctx)
+
+	cartItems, err := s.repo.GetCartByUserID(ctx, tx, req.UserID)
 	if err != nil || len(cartItems) == 0 {
 		return 0, errors.New("cart is empty or error")
 	}
 
 	var total float64
 	for _, item := range cartItems {
-		product, err := s.GetProductByID(ctx, item.ProductID)
+		product, err := s.repo.GetProductByID(ctx, tx, item.ProductID)
 		if err != nil {
 			return 0, err
 		}
@@ -162,7 +198,7 @@ func (s *Service) CreateOrder(ctx context.Context, req *models.CreateOrderReques
 	}
 
 	for _, item := range cartItems {
-		err := s.repo.UpdateProductStock(ctx, item.ProductID, -item.Quantity)
+		err := s.repo.UpdateProductStock(ctx, tx, item.ProductID, -item.Quantity)
 		if err != nil {
 			return 0, err
 		}
@@ -173,32 +209,43 @@ func (s *Service) CreateOrder(ctx context.Context, req *models.CreateOrderReques
 		Status:      "Pending",
 		TotalAmount: total,
 	}
-	id, err := s.repo.CreateOrder(ctx, order)
+	id, err := s.repo.CreateOrder(ctx, tx, order)
 	if err != nil {
 		return 0, err
 	}
 
-	err = s.repo.ClearCart(ctx, req.UserID)
-	return id, err
+	err = s.repo.ClearCart(ctx, tx, req.UserID)
+	if err != nil {
+		return id, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return id, err
+	}
+	return id, nil
 }
 
 func (s *Service) GetOrdersByUserID(ctx context.Context, userID int64) ([]*models.Order, error) {
-	return s.repo.GetOrdersByUserID(ctx, userID)
+	return s.repo.GetOrdersByUserID(ctx, nil, userID)
 }
 
 func (s *Service) UpdateOrderStatus(ctx context.Context, id int64, status string) error {
-	return s.repo.UpdateOrderStatus(ctx, id, status)
+	return s.repo.UpdateOrderStatus(ctx, nil, id, status)
 }
 
 func (s *Service) AddToCart(ctx context.Context, req *models.AddToCartRequest) error {
-	if req.Quantity <= 0 {
-		return s.repo.RemoveFromCart(ctx, req.UserID, req.ProductID)
-	}
-	product, err := s.GetProductByID(ctx, req.ProductID)
+	conn, tx, err := s.beginTx(ctx)
 	if err != nil {
 		return err
 	}
-	currentItems, err := s.repo.GetCartByUserID(ctx, req.UserID)
+	defer conn.Release()
+	defer tx.Rollback(ctx)
+
+	product, err := s.repo.GetProductByID(ctx, tx, req.ProductID)
+	if err != nil {
+		return err
+	}
+	currentItems, err := s.repo.GetCartByUserID(ctx, tx, req.UserID)
 	if err != nil {
 		return err
 	}
@@ -219,15 +266,20 @@ func (s *Service) AddToCart(ctx context.Context, req *models.AddToCartRequest) e
 		ProductID: req.ProductID,
 		Quantity:  targetQuantity,
 	}
-	return s.repo.AddToCart(ctx, item)
+	err = s.repo.AddToCart(ctx, tx, item)
+	if err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
 func (s *Service) RemoveFromCart(ctx context.Context, userID, productID int64) error {
-	return s.repo.RemoveFromCart(ctx, userID, productID)
+	return s.repo.RemoveFromCart(ctx, nil, userID, productID)
 }
 
 func (s *Service) GetCartByUserID(ctx context.Context, userID int64) ([]*models.CartItem, error) {
-	return s.repo.GetCartByUserID(ctx, userID)
+	return s.repo.GetCartByUserID(ctx, nil, userID)
 }
 
 func (s *Service) UploadImage(ctx context.Context, fh *multipart.FileHeader) (string, error) {

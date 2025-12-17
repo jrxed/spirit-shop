@@ -65,6 +65,8 @@ export const CartProvider = ({ children }) => {
   const updateQuantity = async (productId, newQuantity) => {
     if (!user) return;
 
+    const prevQuantity = cart.find(item => item.productId === productId).quantity;
+
     setCart(prev => {
       if (newQuantity <= 0) {
         return prev.filter(item => item.productId !== productId);
@@ -80,7 +82,7 @@ export const CartProvider = ({ children }) => {
       if (newQuantity <= 0) {
         await removeFromCart(user.id, productId);
       } else {
-        await addToCart({ user_id: user.id, product_id: productId, quantity: newQuantity });
+        await addToCart({ user_id: user.id, product_id: productId, quantity: newQuantity - prevQuantity });
       }
     } catch (err) {
       console.error('Failed to update cart', err);

@@ -96,7 +96,7 @@ type CreateProductRequest struct {
 	Region        *string `json:"region,omitempty"`
 	ProducerID    int64   `json:"producer_id"`
 	ImageURL      *string `json:"image_url,omitempty"`
-	StockQuantity int64   `json:"stock_quantity"`
+	StockQuantity string  `json:"stock_quantity"`
 }
 
 type CreateReviewRequest struct {

@@ -6,6 +6,8 @@ import (
 	"spirit-shop-backend/internal/models"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -16,6 +18,12 @@ func formatDate(t time.Time) string {
 	return fmt.Sprintf("%s %d, %d", month, day, year)
 }
 
+type queryer interface {
+	Exec(context.Context, string, ...interface{}) (pgconn.CommandTag, error)
+	Query(context.Context, string, ...interface{}) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...interface{}) pgx.Row
+}
+
 type Repository struct {
 	pool *pgxpool.Pool
 }
@@ -24,18 +32,31 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{pool: pool}
 }
 
-func (r *Repository) CreateUser(ctx context.Context, user *models.User) (int64, error) {
+func (r *Repository) Pool() *pgxpool.Pool {
+	return r.pool
+}
+
+func (r *Repository) getQueryer(tx pgx.Tx) queryer {
+	if tx != nil {
+		return tx
+	}
+	return r.pool
+}
+
+func (r *Repository) CreateUser(ctx context.Context, tx pgx.Tx, user *models.User) (int64, error) {
+	q := r.getQueryer(tx)
 	var id int64
-	err := r.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		INSERT INTO users (email, password_hash, username, avatar_url)
 		VALUES ($1, $2, $3, $4) RETURNING id
 	`, user.Email, user.PasswordHash, user.Username, user.AvatarURL).Scan(&id)
 	return id, err
 }
 
-func (r *Repository) GetUserByID(ctx context.Context, id int64) (*models.User, error) {
+func (r *Repository) GetUserByID(ctx context.Context, tx pgx.Tx, id int64) (*models.User, error) {
+	q := r.getQueryer(tx)
 	user := &models.User{}
-	err := r.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT id, email, username, avatar_url, rating, rating_count, created_at, updated_at
 		FROM users WHERE id = $1
 	`, id).Scan(&user.ID, &user.Email, &user.Username, &user.AvatarURL, &user.Rating, &user.RatingCount, &user.CreatedAtRaw, &user.UpdatedAtRaw)
@@ -47,9 +68,10 @@ func (r *Repository) GetUserByID(ctx context.Context, id int64) (*models.User, e
 	return user, nil
 }
 
-func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
+func (r *Repository) GetUserByEmail(ctx context.Context, tx pgx.Tx, email string) (*models.User, error) {
+	q := r.getQueryer(tx)
 	user := &models.User{}
-	err := r.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT id, email, password_hash, username, avatar_url, rating, rating_count, created_at, updated_at
 		FROM users WHERE email = $1
 	`, email).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.Username, &user.AvatarURL, &user.Rating, &user.RatingCount, &user.CreatedAtRaw, &user.UpdatedAtRaw)
@@ -61,17 +83,19 @@ func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*models.
 	return user, nil
 }
 
-func (r *Repository) CreateProduct(ctx context.Context, product *models.Product) (int64, error) {
+func (r *Repository) CreateProduct(ctx context.Context, tx pgx.Tx, product *models.Product) (int64, error) {
+	q := r.getQueryer(tx)
 	var id int64
-	err := r.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		INSERT INTO products (title, description, price, volume_ml, strength, category, country, region, producer_id, image_url, stock_quantity)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id
 	`, product.Title, product.Description, product.Price, product.VolumeML, product.Strength, product.Category, product.Country, product.Region, product.ProducerID, product.ImageURL, product.StockQuantity).Scan(&id)
 	return id, err
 }
 
-func (r *Repository) GetAllProducts(ctx context.Context) ([]*models.Product, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *Repository) GetAllProducts(ctx context.Context, tx pgx.Tx) ([]*models.Product, error) {
+	q := r.getQueryer(tx)
+	rows, err := q.Query(ctx, `
     SELECT p.id, p.title, p.description, p.price, p.volume_ml, p.strength, p.category, p.country, p.region, p.producer_id, u.username as producer_username, p.image_url, p.stock_quantity, p.average_rating, p.reviews_count, p.created_at, p.updated_at
     FROM products p
 		JOIN users u ON p.producer_id = u.id
@@ -95,9 +119,10 @@ func (r *Repository) GetAllProducts(ctx context.Context) ([]*models.Product, err
 	return products, nil
 }
 
-func (r *Repository) GetProductByID(ctx context.Context, id int64) (*models.Product, error) {
+func (r *Repository) GetProductByID(ctx context.Context, tx pgx.Tx, id int64) (*models.Product, error) {
+	q := r.getQueryer(tx)
 	product := &models.Product{}
-	err := r.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
     SELECT p.id, p.title, p.description, p.price, p.volume_ml, p.strength, p.category, p.country, p.region, p.producer_id, u.username as producer_username, p.image_url, p.stock_quantity, p.average_rating, p.reviews_count, p.created_at, p.updated_at
 		FROM products p
 		JOIN users u ON p.producer_id = u.id
@@ -111,17 +136,19 @@ func (r *Repository) GetProductByID(ctx context.Context, id int64) (*models.Prod
 	return product, nil
 }
 
-func (r *Repository) CreateReview(ctx context.Context, review *models.Review) (int64, error) {
+func (r *Repository) CreateReview(ctx context.Context, tx pgx.Tx, review *models.Review) (int64, error) {
+	q := r.getQueryer(tx)
 	var id int64
-	err := r.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		INSERT INTO reviews (product_id, author_id, rating, text)
 		VALUES ($1, $2, $3, $4) RETURNING id
 	`, review.ProductID, review.AuthorID, review.Rating, review.Text).Scan(&id)
 	return id, err
 }
 
-func (r *Repository) GetReviewsByProductID(ctx context.Context, productID int64) ([]*models.Review, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *Repository) GetReviewsByProductID(ctx context.Context, tx pgx.Tx, productID int64) ([]*models.Review, error) {
+	q := r.getQueryer(tx)
+	rows, err := q.Query(ctx, `
 		SELECT r.id, r.product_id, r.author_id, u.username, r.rating, r.text, r.created_at, r.updated_at
 		FROM reviews r
 		JOIN users u ON r.author_id = u.id
@@ -146,24 +173,27 @@ func (r *Repository) GetReviewsByProductID(ctx context.Context, productID int64)
 	return reviews, nil
 }
 
-func (r *Repository) CreateOrder(ctx context.Context, order *models.Order) (int64, error) {
+func (r *Repository) CreateOrder(ctx context.Context, tx pgx.Tx, order *models.Order) (int64, error) {
+	q := r.getQueryer(tx)
 	var id int64
-	err := r.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		INSERT INTO orders (user_id, status, total_amount)
 		VALUES ($1, $2, $3) RETURNING id
 	`, order.UserID, order.Status, order.TotalAmount).Scan(&id)
 	return id, err
 }
 
-func (r *Repository) UpdateProductStock(ctx context.Context, productID int64, delta int) error {
-	_, err := r.pool.Exec(ctx, `
+func (r *Repository) UpdateProductStock(ctx context.Context, tx pgx.Tx, productID int64, delta int) error {
+	q := r.getQueryer(tx)
+	_, err := q.Exec(ctx, `
 		UPDATE products SET stock_quantity = stock_quantity + $1 WHERE id = $2
 	`, delta, productID)
 	return err
 }
 
-func (r *Repository) GetOrdersByUserID(ctx context.Context, userID int64) ([]*models.Order, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *Repository) GetOrdersByUserID(ctx context.Context, tx pgx.Tx, userID int64) ([]*models.Order, error) {
+	q := r.getQueryer(tx)
+	rows, err := q.Query(ctx, `
 		SELECT id, user_id, status, total_amount, created_at, updated_at
 		FROM orders WHERE user_id = $1
 	`, userID)
@@ -186,15 +216,17 @@ func (r *Repository) GetOrdersByUserID(ctx context.Context, userID int64) ([]*mo
 	return orders, nil
 }
 
-func (r *Repository) UpdateOrderStatus(ctx context.Context, id int64, status string) error {
-	_, err := r.pool.Exec(ctx, `
+func (r *Repository) UpdateOrderStatus(ctx context.Context, tx pgx.Tx, id int64, status string) error {
+	q := r.getQueryer(tx)
+	_, err := q.Exec(ctx, `
 		UPDATE orders SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2
 	`, status, id)
 	return err
 }
 
-func (r *Repository) AddToCart(ctx context.Context, item *models.CartItem) error {
-	_, err := r.pool.Exec(ctx, `
+func (r *Repository) AddToCart(ctx context.Context, tx pgx.Tx, item *models.CartItem) error {
+	q := r.getQueryer(tx)
+	_, err := q.Exec(ctx, `
 		INSERT INTO cart_items (user_id, product_id, quantity)
 		VALUES ($1, $2, $3)
 		ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = EXCLUDED.quantity, updated_at = CURRENT_TIMESTAMP
@@ -202,13 +234,15 @@ func (r *Repository) AddToCart(ctx context.Context, item *models.CartItem) error
 	return err
 }
 
-func (r *Repository) RemoveFromCart(ctx context.Context, userID, productID int64) error {
-	_, err := r.pool.Exec(ctx, `DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2`, userID, productID)
+func (r *Repository) RemoveFromCart(ctx context.Context, tx pgx.Tx, userID, productID int64) error {
+	q := r.getQueryer(tx)
+	_, err := q.Exec(ctx, `DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2`, userID, productID)
 	return err
 }
 
-func (r *Repository) GetCartByUserID(ctx context.Context, userID int64) ([]*models.CartItem, error) {
-	rows, err := r.pool.Query(ctx, `
+func (r *Repository) GetCartByUserID(ctx context.Context, tx pgx.Tx, userID int64) ([]*models.CartItem, error) {
+	q := r.getQueryer(tx)
+	rows, err := q.Query(ctx, `
 		SELECT id, user_id, product_id, quantity, created_at, updated_at
 		FROM cart_items WHERE user_id = $1
 	`, userID)
@@ -231,15 +265,17 @@ func (r *Repository) GetCartByUserID(ctx context.Context, userID int64) ([]*mode
 	return items, nil
 }
 
-func (r *Repository) ClearCart(ctx context.Context, userID int64) error {
-	_, err := r.pool.Exec(ctx, `DELETE FROM cart_items WHERE user_id = $1`, userID)
+func (r *Repository) ClearCart(ctx context.Context, tx pgx.Tx, userID int64) error {
+	q := r.getQueryer(tx)
+	_, err := q.Exec(ctx, `DELETE FROM cart_items WHERE user_id = $1`, userID)
 	return err
 }
 
-func (r *Repository) GetAverageAndCountForProduct(ctx context.Context, productID int64) (float64, int, error) {
+func (r *Repository) GetAverageAndCountForProduct(ctx context.Context, tx pgx.Tx, productID int64) (float64, int, error) {
+	q := r.getQueryer(tx)
 	var avg float64
 	var count int
-	err := r.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT COALESCE(AVG(rating)::float, 0), COUNT(*) 
 		FROM reviews 
 		WHERE product_id = $1
@@ -247,10 +283,11 @@ func (r *Repository) GetAverageAndCountForProduct(ctx context.Context, productID
 	return avg, count, err
 }
 
-func (r *Repository) GetAverageAndCountForUserProducts(ctx context.Context, userID int64) (float64, int, error) {
+func (r *Repository) GetAverageAndCountForUserProducts(ctx context.Context, tx pgx.Tx, userID int64) (float64, int, error) {
+	q := r.getQueryer(tx)
 	var avg float64
 	var count int
-	err := r.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT COALESCE(AVG(r.rating)::float, 0), COUNT(*) 
 		FROM reviews r 
 		JOIN products p ON r.product_id = p.id 
@@ -259,8 +296,9 @@ func (r *Repository) GetAverageAndCountForUserProducts(ctx context.Context, user
 	return avg, count, err
 }
 
-func (r *Repository) UpdateProductRating(ctx context.Context, productID int64, avg float64, count int) error {
-	_, err := r.pool.Exec(ctx, `
+func (r *Repository) UpdateProductRating(ctx context.Context, tx pgx.Tx, productID int64, avg float64, count int) error {
+	q := r.getQueryer(tx)
+	_, err := q.Exec(ctx, `
 		UPDATE products 
 		SET average_rating = $1, reviews_count = $2, updated_at = CURRENT_TIMESTAMP 
 		WHERE id = $3
@@ -268,8 +306,9 @@ func (r *Repository) UpdateProductRating(ctx context.Context, productID int64, a
 	return err
 }
 
-func (r *Repository) UpdateUserRating(ctx context.Context, userID int64, avg float64, count int) error {
-	_, err := r.pool.Exec(ctx, `
+func (r *Repository) UpdateUserRating(ctx context.Context, tx pgx.Tx, userID int64, avg float64, count int) error {
+	q := r.getQueryer(tx)
+	_, err := q.Exec(ctx, `
 		UPDATE users 
 		SET rating = $1, rating_count = $2, updated_at = CURRENT_TIMESTAMP 
 		WHERE id = $3

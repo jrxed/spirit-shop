@@ -8,7 +8,7 @@ VALUES
 -- 2. Товары
 INSERT INTO products (title, description, price, volume_ml, strength, category, producer_id, stock_quantity, image_url, average_rating, reviews_count)
 VALUES
-('Macallan 18 Year Single Malt', 'Rich and complex Scotch whisky aged for 18 years...', 459.99, 750, 43.0, 'Whiskey', 1, 10, '/img/whiskey.jpg', 4.9, 3),
+('Macallan 18 Year Single Malt', 'Rich and complex Scotch whisky...', 459.99, 750, 43.0, 'Whiskey', 1, 10, '/img/whiskey.jpg', 4.9, 3),
 ('Château Margaux 2015',         'A legendary Bordeaux wine...',                   299.99, 750, 13.5, 'Wine',      2, 15, '/img/wine.jpg',     4.8, 0),
 ('Grey Goose Vodka',             'Ultra-premium French vodka...',                  49.99,  750, 40.0, 'Vodka',     1, 20, '/img/vodka.jpg',    4.6, 0),
 ('Dom Pérignon Vintage 2012',    'Prestigious champagne...',                      189.99, 750, 12.5, 'Champagne', 2,  0, '/img/champagne.jpg',4.7, 0),
