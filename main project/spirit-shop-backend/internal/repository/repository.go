@@ -315,3 +315,68 @@ func (r *Repository) UpdateUserRating(ctx context.Context, tx pgx.Tx, userID int
 	`, avg, count, userID)
 	return err
 }
+
+func (r *Repository) GetMultipleProductInfo(ctx context.Context, tx pgx.Tx, productIDs []int64) (map[int64]struct {
+	Price float64
+	Stock int
+}, error) {
+	q := r.getQueryer(tx)
+
+	rows, err := q.Query(ctx, `
+		SELECT id, price, stock_quantity
+		FROM products
+		WHERE id = ANY($1)
+		FOR UPDATE
+	`, productIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	productMap := make(map[int64]struct {
+		Price float64
+		Stock int
+	})
+	for rows.Next() {
+		var id int64
+		var price float64
+		var stock int
+		if err := rows.Scan(&id, &price, &stock); err != nil {
+			return nil, err
+		}
+		productMap[id] = struct {
+			Price float64
+			Stock int
+		}{Price: price, Stock: stock}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return productMap, nil
+}
+
+func (r *Repository) UpdateMultipleProductStockQuantity(ctx context.Context, tx pgx.Tx, deltas []struct {
+	Id    int64
+	Delta int
+}) error {
+	q := r.getQueryer(tx)
+
+	query := `UPDATE products AS p
+		SET stock_quantity = p.stock_quantity + v.delta
+		FROM (VALUES `
+	args := make([]interface{}, 0, len(deltas)*2)
+	for i, d := range deltas {
+		if i > 0 {
+			query += ", "
+		}
+		query += fmt.Sprintf("($%d::bigint, $%d::bigint)", i*2+1, i*2+2)
+		args = append(args, d.Id, d.Delta)
+	}
+	query += `) AS v(id, delta)
+		WHERE p.id = v.id`
+
+	_, err := q.Exec(ctx, query, args...)
+
+	return err
+}
