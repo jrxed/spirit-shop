@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { createUser, login, getCurrentUser } from '../api';
+import { useAuth } from './AuthContext';
 
 const Auth = () => {
   const navigate = useNavigate();
+  const { setUser } = useAuth();
   const [activeTab, setActiveTab] = useState('signup');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -14,7 +17,7 @@ const Auth = () => {
     return re.test(email);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateEmail(email)) {
       setError('Invalid email format');
@@ -29,7 +32,27 @@ const Auth = () => {
       return;
     }
     setError('');
-    navigate('/');
+    
+    try {
+      let token;
+      if (activeTab === 'signup') {
+        await createUser({
+          email,
+          password,
+          username: fullName,
+          avatar_url: null,
+        });
+        token = await login({ email, password });
+      } else {
+        token = await login({ email, password });
+      }
+      localStorage.setItem('token', token);
+      const userData = await getCurrentUser();
+      setUser(userData);
+      navigate('/');
+    } catch (err) {
+      setError('Authentication failed: ' + (err.response?.data?.error || err.message));
+    }
   };
 
   return (

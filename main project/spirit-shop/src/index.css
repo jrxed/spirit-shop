@@ -656,12 +656,27 @@ nav {
   margin-bottom: 8px;
 }
 
+.review-author {
+  flex: 0 0 200px;
+  text-align: left;
+}
+
+.review-stars {
+  flex: 0 0 120px;
+  text-align: center;
+}
+
+.review-time {
+  flex: 0 0 150px;
+  text-align: right;
+}
+
 .review-user {
   font-weight: 600;
 }
 
 .review-rating {
-  color: #f1c40f; /* Yellow for stars */
+  color: #f1c40f;
 }
 
 .review-date {
@@ -1314,6 +1329,7 @@ nav {
   text-align: left;
 }
 
+/* Leave review styles */
 .auth-button {
   width: 100%;
   padding: 12px;
@@ -1329,4 +1345,74 @@ nav {
 
 .auth-button:hover {
   background: var(--primary-color);
+}
+
+.rating-selector {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.star {
+  font-size: 24px;
+  color: var(--text-lighter);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.star.filled {
+  color: #f1c40f;
+}
+
+.star:hover {
+  color: #f1c40f;
+}
+
+.leave-review {
+  margin-top: 48px;
+  padding: 24px;
+  background: var(--card-bg);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.leave-review h3 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.leave-review form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.leave-review textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.submit-review {
+  width: 100%;
+  padding: 12px;
+  background: var(--primary-dark);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.submit-review:hover {
+  background: var(--primary-color);
+}
+
+.error {
+  color: var(--error);
+  font-size: 13px;
+  margin: 8px 0;
+  text-align: left;
 }

@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: spirit_shop
+    ports:
+      - "7000:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d spirit_shop"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+  migration:
+    image: migrate/migrate:latest
+    volumes:
+      - ./migrations:/migrations
+    command: >
+      -path=/migrations
+      -database postgres://admin:password@db:5432/spirit_shop?sslmode=disable
+      up
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+volumes:
+  db_data:
